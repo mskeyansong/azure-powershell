@@ -48,12 +48,12 @@ function Call([string]$Name, [string]$Expect, [scriptblock]$Do) {
     if ($OneTry) { Stop-Retries }
     $all = New-Object Collections.ArrayList
     try { & $Do *>&1 | ForEach-Object { $null = $all.Add($_) } } catch { $null = $all.Add($_) }
-    $sent = New-Object Collections.ArrayList; $objects = New-Object Collections.ArrayList; $errors = @(); $ids = @(); $texts = @(); $reply = ''; $answered = @()
+    $sent = New-Object Collections.ArrayList; $objects = New-Object Collections.ArrayList; $errors = @(); $ids = @(); $texts = @(); $reply = ''; $answered = @{}
     foreach ($x in $all) {
         if ($x -is [Management.Automation.DebugRecord]) {
-            if ($Name -in 'images, wrong filter','remove a task','shared: a few bytes of a file') {
-                $sample = ($x.Message -split '\r?\n') -match '^\s*(?:HTTP (?:Method|REQUEST|RESPONSE)|Status Code|Absolute Uri|User-Agent|[\w-]*request-id|ocp-range|Accept-Language)\b'
-                if ($sample) { [IO.File]::AppendAllText("$Out.trace.txt", ($sample -join "`n") + "`n") }
+            if ($Name -in '250 tasks at once','tasks of a piped job','remove a task') {
+                $sample = ($x.Message -split '\r?\n') -match '^\s*(?:HTTP (?:Method|REQUEST|RESPONSE)|Status Code|Absolute Uri|User-Agent|[\w-]*request-id|ocp-range|Accept-Language|GET|POST|DELETE|https://127\.0\.0\.1|OK)\b'
+                if ($sample) { [IO.File]::AppendAllText("$Out.trace.txt", "$Name :: " + ($sample -join ' ') + "`n") }
             }
             if ($x.Message -match 'HTTP REQUEST =') {
                 $reply = ''
@@ -65,8 +65,12 @@ function Call([string]$Name, [string]$Expect, [scriptblock]$Do) {
             }
             elseif ($x.Message -match 'HTTP RESPONSE =' -and $sent.Count) {
                 $reply = [regex]::Match($x.Message, '(?im)^request-id *: *([0-9a-f-]{36})\r?$').Groups[1].Value
-                if ($reply -and $reply -in $answered) { $sent.RemoveAt($sent.Count - 1); continue }        # a copy in a real pipe
-                $answered += $reply
+                if ($reply -and $answered.ContainsKey($reply)) {
+                    # A second listener can repeat just the response. Remove only a matching pending copy.
+                    if ($sent[-1] -ceq $answered[$reply]) { $sent.RemoveAt($sent.Count - 1) }
+                    continue
+                }
+                if ($reply) { $answered[$reply] = $sent[-1] }
                 $sent[$sent.Count - 1] = $sent[$sent.Count - 1] -replace '-> nothing$', "-> $([regex]::Match($x.Message, 'Status Code:\s+(\S+)').Groups[1].Value)"
             }
         }

@@ -1,7 +1,8 @@
 # Route by HTTP requests, not by the client's test names or expectations.
 function Reply([int]$Status, $Data, [string]$Code) {
     $reason = ([Net.HttpStatusCode]$Status).ToString() -creplace '(?<!^)([A-Z][a-z])', ' $1'
-    $headers = @("HTTP/1.1 $Status $reason", "request-id: $([guid]::NewGuid())", 'DataServiceVersion: 3.0', 'Connection: close')
+    $replyId = [guid]::NewGuid()
+    $headers = @("HTTP/1.1 $Status $reason", "request-id: $replyId", 'DataServiceVersion: 3.0', 'Connection: close')
     if ($request.Headers['return-client-request-id'] -eq 'true') { $headers += "client-request-id: $($request.Headers['client-request-id'])" }
     if ($Code) { $Data = @{ code = $Code; message = @{ lang = 'en-US'; value = "Offline $Code." } } }
     $bytes = [byte[]]::new(0)
@@ -21,7 +22,7 @@ function Reply([int]$Status, $Data, [string]$Code) {
         }
         $headers += "Content-Length: $($bytes.Length)"
     }
-    [IO.File]::AppendAllText("$out\wire.txt", "$mode $($request.First) $actual -> $Status $Code`n")
+    [IO.File]::AppendAllText("$out\wire.txt", "$mode $($request.First) $actual -> $Status $Code client=$($request.Headers['client-request-id']) service=$replyId`n")
     Send-Text $stream (($headers -join "`r`n") + "`r`n`r`n")
     if ($bytes.Length) { $stream.Write($bytes, 0, $bytes.Length) }
 }
@@ -87,6 +88,15 @@ function Respond {
             $key = "$path/$($body.id)"
             if ($items[$key]) { Reply 409 -Code PoolExists; return }
             if ($path -eq '/pools') { $body.allocationState = 'steady'; $body.targetNodeCommunicationMode = 'simplified' }
+            # GET /pools uses the 2024 representation even when the POST used 2025.
+            if ($key -like '*-disks') {
+                $disk = $body.virtualMachineConfiguration.dataDisks[0]
+                if ($request.Query['api-version'] -eq '2025-06-01') {
+                    $disk.storageAccountType = $disk.managedDisk.storageAccountType
+                    $disk.Remove('managedDisk')
+                }
+                if (!$disk.storageAccountType) { throw 'No data disk type' }
+            }
             if ($key -like '*-own') {
                 $pool = $body.id.Replace('-own', "_$([guid]::NewGuid())"); $body.executionInfo = @{ poolId = $pool }
                 $items["/pools/$pool"] = @{ targetNodeCommunicationMode = 'simplified'; currentNodeCommunicationMode = 'simplified' }
