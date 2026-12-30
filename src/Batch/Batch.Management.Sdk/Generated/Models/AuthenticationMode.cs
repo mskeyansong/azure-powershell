@@ -23,12 +23,7 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// The authentication mode using Microsoft Entra ID.
         /// </summary>
         [System.Runtime.Serialization.EnumMember(Value = "AAD")]
-        AAD,
-        /// <summary>
-        /// The authentication mode using task authentication tokens.
-        /// </summary>
-        [System.Runtime.Serialization.EnumMember(Value = "TaskAuthenticationToken")]
-        TaskAuthenticationToken
+        AAD
     }
     internal static class AuthenticationModeEnumExtension
     {
@@ -44,8 +39,6 @@ namespace Microsoft.Azure.Management.Batch.Models
                     return "SharedKey";
                 case AuthenticationMode.AAD:
                     return "AAD";
-                case AuthenticationMode.TaskAuthenticationToken:
-                    return "TaskAuthenticationToken";
             }
             return null;
         }
@@ -57,8 +50,6 @@ namespace Microsoft.Azure.Management.Batch.Models
                     return AuthenticationMode.SharedKey;
                 case "AAD":
                     return AuthenticationMode.AAD;
-                case "TaskAuthenticationToken":
-                    return AuthenticationMode.TaskAuthenticationToken;
             }
             return null;
         }

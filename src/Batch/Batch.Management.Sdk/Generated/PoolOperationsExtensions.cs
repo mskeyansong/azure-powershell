@@ -257,7 +257,7 @@ namespace Microsoft.Azure.Management.Batch
         /// The entity state (ETag) version of the pool to update. This value can be
         /// omitted or set to &#34;*&#34; to apply the operation unconditionally.
         /// </param>
-        public static Pool Update(this IPoolOperations operations, string resourceGroupName, string accountName, string poolName, Pool parameters, string ifMatch = default(string))
+        public static Pool Update(this IPoolOperations operations, string resourceGroupName, string accountName, string poolName, PoolPatch parameters, string ifMatch = default(string))
         {
                 return ((IPoolOperations)operations).UpdateAsync(resourceGroupName, accountName, poolName, parameters, ifMatch).GetAwaiter().GetResult();
         }
@@ -289,7 +289,7 @@ namespace Microsoft.Azure.Management.Batch
         /// <param name='cancellationToken'>
         /// The cancellation token.
         /// </param>
-        public static async System.Threading.Tasks.Task<Pool> UpdateAsync(this IPoolOperations operations, string resourceGroupName, string accountName, string poolName, Pool parameters, string ifMatch = default(string), System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public static async System.Threading.Tasks.Task<Pool> UpdateAsync(this IPoolOperations operations, string resourceGroupName, string accountName, string poolName, PoolPatch parameters, string ifMatch = default(string), System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             using (var _result = await operations.UpdateWithHttpMessagesAsync(resourceGroupName, accountName, poolName, parameters, ifMatch, null, cancellationToken).ConfigureAwait(false))
             {

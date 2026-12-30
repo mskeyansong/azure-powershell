@@ -54,6 +54,12 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// storage (STANDARD_GS, STANDARD_DS, and STANDARD_DSV2 series).
         /// </param>
 
+        /// <param name="vmSkuProfile">Specifies the profile of VM sizes and the allocation strategy used to
+        /// allocate compute nodes for an Instance Mix pool. When specified, vmSize
+        /// must be &#34;Mix&#34;. This property can only be changed while the pool has no
+        /// compute nodes.
+        /// </param>
+
         /// <param name="deploymentConfiguration">Deployment configuration properties.
         /// </param>
 
@@ -117,7 +123,7 @@ namespace Microsoft.Azure.Management.Batch.Models
 
         /// <param name="upgradePolicy">Describes an upgrade policy - automatic, manual, or rolling.
         /// </param>
-        public PoolProperties(string displayName = default(string), System.DateTime? lastModified = default(System.DateTime?), System.DateTime? creationTime = default(System.DateTime?), PoolProvisioningState? provisioningState = default(PoolProvisioningState?), System.DateTime? provisioningStateTransitionTime = default(System.DateTime?), AllocationState? allocationState = default(AllocationState?), System.DateTime? allocationStateTransitionTime = default(System.DateTime?), string vmSize = default(string), DeploymentConfiguration deploymentConfiguration = default(DeploymentConfiguration), int? currentDedicatedNodes = default(int?), int? currentLowPriorityNodes = default(int?), ScaleSettings scaleSettings = default(ScaleSettings), AutoScaleRun autoScaleRun = default(AutoScaleRun), InterNodeCommunicationState? interNodeCommunication = default(InterNodeCommunicationState?), NetworkConfiguration networkConfiguration = default(NetworkConfiguration), int? taskSlotsPerNode = default(int?), TaskSchedulingPolicy taskSchedulingPolicy = default(TaskSchedulingPolicy), System.Collections.Generic.IList<UserAccount> userAccounts = default(System.Collections.Generic.IList<UserAccount>), System.Collections.Generic.IList<MetadataItem> metadata = default(System.Collections.Generic.IList<MetadataItem>), StartTask startTask = default(StartTask), System.Collections.Generic.IList<ApplicationPackageReference> applicationPackages = default(System.Collections.Generic.IList<ApplicationPackageReference>), ResizeOperationStatus resizeOperationStatus = default(ResizeOperationStatus), System.Collections.Generic.IList<MountConfiguration> mountConfiguration = default(System.Collections.Generic.IList<MountConfiguration>), UpgradePolicy upgradePolicy = default(UpgradePolicy))
+        public PoolProperties(string displayName = default(string), System.DateTime? lastModified = default(System.DateTime?), System.DateTime? creationTime = default(System.DateTime?), PoolProvisioningState? provisioningState = default(PoolProvisioningState?), System.DateTime? provisioningStateTransitionTime = default(System.DateTime?), AllocationState? allocationState = default(AllocationState?), System.DateTime? allocationStateTransitionTime = default(System.DateTime?), string vmSize = default(string), VirtualMachineSkuProfile vmSkuProfile = default(VirtualMachineSkuProfile), DeploymentConfiguration deploymentConfiguration = default(DeploymentConfiguration), int? currentDedicatedNodes = default(int?), int? currentLowPriorityNodes = default(int?), ScaleSettings scaleSettings = default(ScaleSettings), AutoScaleRun autoScaleRun = default(AutoScaleRun), InterNodeCommunicationState? interNodeCommunication = default(InterNodeCommunicationState?), NetworkConfiguration networkConfiguration = default(NetworkConfiguration), int? taskSlotsPerNode = default(int?), TaskSchedulingPolicy taskSchedulingPolicy = default(TaskSchedulingPolicy), System.Collections.Generic.IList<UserAccount> userAccounts = default(System.Collections.Generic.IList<UserAccount>), System.Collections.Generic.IList<MetadataItem> metadata = default(System.Collections.Generic.IList<MetadataItem>), StartTask startTask = default(StartTask), System.Collections.Generic.IList<ApplicationPackageReference> applicationPackages = default(System.Collections.Generic.IList<ApplicationPackageReference>), ResizeOperationStatus resizeOperationStatus = default(ResizeOperationStatus), System.Collections.Generic.IList<MountConfiguration> mountConfiguration = default(System.Collections.Generic.IList<MountConfiguration>), UpgradePolicy upgradePolicy = default(UpgradePolicy))
 
         {
             this.DisplayName = displayName;
@@ -128,6 +134,7 @@ namespace Microsoft.Azure.Management.Batch.Models
             this.AllocationState = allocationState;
             this.AllocationStateTransitionTime = allocationStateTransitionTime;
             this.VMSize = vmSize;
+            this.VMSkuProfile = vmSkuProfile;
             this.DeploymentConfiguration = deploymentConfiguration;
             this.CurrentDedicatedNodes = currentDedicatedNodes;
             this.CurrentLowPriorityNodes = currentLowPriorityNodes;
@@ -207,6 +214,15 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "vmSize")]
         public string VMSize {get; set; }
+
+        /// <summary>
+        /// Gets or sets specifies the profile of VM sizes and the allocation strategy
+        /// used to allocate compute nodes for an Instance Mix pool. When specified,
+        /// vmSize must be &#34;Mix&#34;. This property can only be changed while the pool has
+        /// no compute nodes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(PropertyName = "vmSkuProfile")]
+        public VirtualMachineSkuProfile VMSkuProfile {get; set; }
 
         /// <summary>
         /// Gets or sets deployment configuration properties.
@@ -332,6 +348,10 @@ namespace Microsoft.Azure.Management.Batch.Models
 
 
 
+            if (this.VMSkuProfile != null)
+            {
+                this.VMSkuProfile.Validate();
+            }
             if (this.DeploymentConfiguration != null)
             {
                 this.DeploymentConfiguration.Validate();

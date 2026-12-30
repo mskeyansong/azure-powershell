@@ -41,9 +41,8 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// </param>
 
         /// <param name="nodeDeallocationOption">If omitted, the default value is Requeue.
-        /// Possible values include: &#39;Requeue&#39;, &#39;Terminate&#39;, &#39;TaskCompletion&#39;,
-        /// &#39;RetainedData&#39;</param>
-        public FixedScaleSettings(System.TimeSpan? resizeTimeout = default(System.TimeSpan?), int? targetDedicatedNodes = default(int?), int? targetLowPriorityNodes = default(int?), ComputeNodeDeallocationOption? nodeDeallocationOption = default(ComputeNodeDeallocationOption?))
+        /// Possible values include: &#39;Requeue&#39;, &#39;Terminate&#39;, &#39;TaskCompletion&#39;</param>
+        public FixedScaleSettings(System.TimeSpan? resizeTimeout = default(System.TimeSpan?), int? targetDedicatedNodes = default(int?), int? targetLowPriorityNodes = default(int?), RequestedComputeNodeDeallocationOption? nodeDeallocationOption = default(RequestedComputeNodeDeallocationOption?))
 
         {
             this.ResizeTimeout = resizeTimeout;
@@ -84,9 +83,9 @@ namespace Microsoft.Azure.Management.Batch.Models
         public int? TargetLowPriorityNodes {get; set; }
 
         /// <summary>
-        /// Gets or sets if omitted, the default value is Requeue. Possible values include: &#39;Requeue&#39;, &#39;Terminate&#39;, &#39;TaskCompletion&#39;, &#39;RetainedData&#39;
+        /// Gets or sets if omitted, the default value is Requeue. Possible values include: &#39;Requeue&#39;, &#39;Terminate&#39;, &#39;TaskCompletion&#39;
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "nodeDeallocationOption")]
-        public ComputeNodeDeallocationOption? NodeDeallocationOption {get; set; }
+        public RequestedComputeNodeDeallocationOption? NodeDeallocationOption {get; set; }
     }
 }

@@ -88,7 +88,32 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// <param name="serviceArtifactReference">The service artifact reference id in the form of
         /// /subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Compute/galleries/{galleryName}/serviceArtifacts/{serviceArtifactName}/vmArtifactsProfiles/{vmArtifactsProfilesName}
         /// </param>
-        public VirtualMachineConfiguration(ImageReference imageReference, string nodeAgentSkuId, WindowsConfiguration windowsConfiguration = default(WindowsConfiguration), System.Collections.Generic.IList<DataDisk> dataDisks = default(System.Collections.Generic.IList<DataDisk>), string licenseType = default(string), ContainerConfiguration containerConfiguration = default(ContainerConfiguration), DiskEncryptionConfiguration diskEncryptionConfiguration = default(DiskEncryptionConfiguration), NodePlacementConfiguration nodePlacementConfiguration = default(NodePlacementConfiguration), System.Collections.Generic.IList<VMExtension> extensions = default(System.Collections.Generic.IList<VMExtension>), OSDisk osDisk = default(OSDisk), SecurityProfile securityProfile = default(SecurityProfile), ServiceArtifactReference serviceArtifactReference = default(ServiceArtifactReference))
+
+        /// <param name="hardwareProfile">Specifies the hardware settings for the compute nodes.
+        /// </param>
+
+        /// <param name="placement">The availability zone placement policy for compute nodes in the pool. Set
+        /// zonePlacementPolicy to Auto to delegate availability zone selection and
+        /// balancing to the virtual machine scale set.
+        /// On pool creation, if placement is omitted, Batch uses
+        /// nodePlacementConfiguration when it is specified; otherwise, the pool uses
+        /// Regional placement, which provides no availability zone distribution
+        /// guarantee. This property cannot be combined with
+        /// nodePlacementConfiguration.
+        /// On PATCH, omitting placement preserves the existing placement policy,
+        /// including when virtualMachineConfiguration is supplied.
+        /// On PUT, the supplied virtual machine configuration replaces the existing
+        /// policies; omitting placement clears the placement policy.
+        /// </param>
+
+        /// <param name="resiliencyPolicy">The resiliency policy for compute nodes in the pool. This property requires
+        /// placement.zonePlacementPolicy to be Auto.
+        /// On PATCH, omitting resiliencyPolicy preserves the existing resiliency
+        /// policy independently of whether placement is supplied.
+        /// On PUT, the supplied virtual machine configuration replaces the existing
+        /// policies; omitting resiliencyPolicy clears the resiliency policy.
+        /// </param>
+        public VirtualMachineConfiguration(ImageReference imageReference, string nodeAgentSkuId, WindowsConfiguration windowsConfiguration = default(WindowsConfiguration), System.Collections.Generic.IList<DataDisk> dataDisks = default(System.Collections.Generic.IList<DataDisk>), string licenseType = default(string), ContainerConfiguration containerConfiguration = default(ContainerConfiguration), DiskEncryptionConfiguration diskEncryptionConfiguration = default(DiskEncryptionConfiguration), NodePlacementConfiguration nodePlacementConfiguration = default(NodePlacementConfiguration), System.Collections.Generic.IList<VMExtension> extensions = default(System.Collections.Generic.IList<VMExtension>), OSDisk osDisk = default(OSDisk), SecurityProfile securityProfile = default(SecurityProfile), ServiceArtifactReference serviceArtifactReference = default(ServiceArtifactReference), HardwareProfile hardwareProfile = default(HardwareProfile), Placement placement = default(Placement), ResiliencyPolicy resiliencyPolicy = default(ResiliencyPolicy))
 
         {
             this.ImageReference = imageReference;
@@ -103,6 +128,9 @@ namespace Microsoft.Azure.Management.Batch.Models
             this.OSDisk = osDisk;
             this.SecurityProfile = securityProfile;
             this.ServiceArtifactReference = serviceArtifactReference;
+            this.HardwareProfile = hardwareProfile;
+            this.Placement = placement;
+            this.ResiliencyPolicy = resiliencyPolicy;
             CustomInit();
         }
 
@@ -207,6 +235,40 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "serviceArtifactReference")]
         public ServiceArtifactReference ServiceArtifactReference {get; set; }
+
+        /// <summary>
+        /// Gets or sets specifies the hardware settings for the compute nodes.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(PropertyName = "hardwareProfile")]
+        public HardwareProfile HardwareProfile {get; set; }
+
+        /// <summary>
+        /// Gets or sets the availability zone placement policy for compute nodes in
+        /// the pool. Set zonePlacementPolicy to Auto to delegate availability zone
+        /// selection and balancing to the virtual machine scale set.
+        /// On pool creation, if placement is omitted, Batch uses
+        /// nodePlacementConfiguration when it is specified; otherwise, the pool uses
+        /// Regional placement, which provides no availability zone distribution
+        /// guarantee. This property cannot be combined with
+        /// nodePlacementConfiguration.
+        /// On PATCH, omitting placement preserves the existing placement policy,
+        /// including when virtualMachineConfiguration is supplied.
+        /// On PUT, the supplied virtual machine configuration replaces the existing
+        /// policies; omitting placement clears the placement policy.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(PropertyName = "placement")]
+        public Placement Placement {get; set; }
+
+        /// <summary>
+        /// Gets or sets the resiliency policy for compute nodes in the pool. This
+        /// property requires placement.zonePlacementPolicy to be Auto.
+        /// On PATCH, omitting resiliencyPolicy preserves the existing resiliency
+        /// policy independently of whether placement is supplied.
+        /// On PUT, the supplied virtual machine configuration replaces the existing
+        /// policies; omitting resiliencyPolicy clears the resiliency policy.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(PropertyName = "resiliencyPolicy")]
+        public ResiliencyPolicy ResiliencyPolicy {get; set; }
         /// <summary>
         /// Validate the object.
         /// </summary>
@@ -261,6 +323,12 @@ namespace Microsoft.Azure.Management.Batch.Models
             if (this.ServiceArtifactReference != null)
             {
                 this.ServiceArtifactReference.Validate();
+            }
+
+
+            if (this.ResiliencyPolicy != null)
+            {
+                this.ResiliencyPolicy.Validate();
             }
         }
     }

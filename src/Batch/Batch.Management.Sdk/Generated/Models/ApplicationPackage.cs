@@ -53,10 +53,16 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// <param name="format">The format of the application package, if the package is active.
         /// </param>
 
-        /// <param name="storageUrl">The URL for the application package in Azure Storage.
+        /// <param name="storageUrl">The URL for the application package in Azure Storage. This property is only
+        /// returned for the PUT application package (create or update) operation. For
+        /// the GET application package and POST activate application package
+        /// operations, this property is not populated.
         /// </param>
 
-        /// <param name="storageUrlExpiry">The UTC time at which the Azure Storage URL will expire.
+        /// <param name="storageUrlExpiry">The UTC time at which the Azure Storage URL will expire. This property is
+        /// only returned for the PUT application package (create or update) operation.
+        /// For the GET application package and POST activate application package
+        /// operations, this property is not populated.
         /// </param>
 
         /// <param name="lastActivationTime">The time at which the package was last activated, if the package is active.
@@ -106,13 +112,19 @@ namespace Microsoft.Azure.Management.Batch.Models
         public string Format {get; private set; }
 
         /// <summary>
-        /// Gets the URL for the application package in Azure Storage.
+        /// Gets the URL for the application package in Azure Storage. This property is
+        /// only returned for the PUT application package (create or update) operation.
+        /// For the GET application package and POST activate application package
+        /// operations, this property is not populated.
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "properties.storageUrl")]
         public string StorageUrl {get; private set; }
 
         /// <summary>
-        /// Gets the UTC time at which the Azure Storage URL will expire.
+        /// Gets the UTC time at which the Azure Storage URL will expire. This property
+        /// is only returned for the PUT application package (create or update)
+        /// operation. For the GET application package and POST activate application
+        /// package operations, this property is not populated.
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "properties.storageUrlExpiry")]
         public System.DateTime? StorageUrlExpiry {get; private set; }

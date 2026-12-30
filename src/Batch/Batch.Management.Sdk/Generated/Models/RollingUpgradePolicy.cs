@@ -29,8 +29,9 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// determine the batch size. If this field is not set, Azure Azure Batch will
         /// not set its default value. The value of enableCrossZoneUpgrade on the
         /// created VirtualMachineScaleSet will be decided by the default
-        /// configurations on VirtualMachineScaleSet. This field is able to be set to
-        /// true or false only when using NodePlacementConfiguration as Zonal.
+        /// configurations on VirtualMachineScaleSet. This field can be set to true or
+        /// false only when nodePlacementConfiguration.policy is Zonal or
+        /// placement.zonePlacementPolicy is Auto.
         /// </param>
 
         /// <param name="maxBatchInstancePercent">The maximum percent of total virtual machine instances that will be
@@ -98,8 +99,8 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// set, Azure Azure Batch will not set its default value. The value of
         /// enableCrossZoneUpgrade on the created VirtualMachineScaleSet will be
         /// decided by the default configurations on VirtualMachineScaleSet. This field
-        /// is able to be set to true or false only when using
-        /// NodePlacementConfiguration as Zonal.
+        /// can be set to true or false only when nodePlacementConfiguration.policy is
+        /// Zonal or placement.zonePlacementPolicy is Auto.
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "enableCrossZoneUpgrade")]
         public bool? EnableCrossZoneUpgrade {get; set; }

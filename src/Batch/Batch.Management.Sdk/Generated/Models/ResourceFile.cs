@@ -33,20 +33,16 @@ namespace Microsoft.Azure.Management.Batch.Models
 
         /// <param name="storageContainerUrl">The autoStorageContainerName, storageContainerUrl and httpUrl properties
         /// are mutually exclusive and one of them must be specified. This URL must be
-        /// readable and listable from compute nodes. There are three ways to get such
-        /// a URL for a container in Azure storage: include a Shared Access Signature
-        /// (SAS) granting read and list permissions on the container, use a managed
-        /// identity with read and list permissions, or set the ACL for the container
-        /// to allow public access.
+        /// readable and listable from compute nodes. Do not embed credentials in the
+        /// URL. For Azure Blob Storage, use a managed identity with read and list
+        /// permissions on the container and specify it using identityReference.
         /// </param>
 
         /// <param name="httpUrl">The autoStorageContainerName, storageContainerUrl and httpUrl properties
         /// are mutually exclusive and one of them must be specified. If the URL points
-        /// to Azure Blob Storage, it must be readable from compute nodes. There are
-        /// three ways to get such a URL for a blob in Azure storage: include a Shared
-        /// Access Signature (SAS) granting read permissions on the blob, use a managed
-        /// identity with read permission, or set the ACL for the blob or its container
-        /// to allow public access.
+        /// to Azure Blob Storage, it must be readable from compute nodes. Do not embed
+        /// credentials in the URL. For Azure Blob Storage, use a managed identity with
+        /// read permission on the blob and specify it using identityReference.
         /// </param>
 
         /// <param name="blobPrefix">The property is valid only when autoStorageContainerName or
@@ -104,11 +100,10 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// <summary>
         /// Gets or sets the autoStorageContainerName, storageContainerUrl and httpUrl
         /// properties are mutually exclusive and one of them must be specified. This
-        /// URL must be readable and listable from compute nodes. There are three ways
-        /// to get such a URL for a container in Azure storage: include a Shared Access
-        /// Signature (SAS) granting read and list permissions on the container, use a
-        /// managed identity with read and list permissions, or set the ACL for the
-        /// container to allow public access.
+        /// URL must be readable and listable from compute nodes. Do not embed
+        /// credentials in the URL. For Azure Blob Storage, use a managed identity with
+        /// read and list permissions on the container and specify it using
+        /// identityReference.
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "storageContainerUrl")]
         public string StorageContainerUrl {get; set; }
@@ -117,10 +112,9 @@ namespace Microsoft.Azure.Management.Batch.Models
         /// Gets or sets the autoStorageContainerName, storageContainerUrl and httpUrl
         /// properties are mutually exclusive and one of them must be specified. If the
         /// URL points to Azure Blob Storage, it must be readable from compute nodes.
-        /// There are three ways to get such a URL for a blob in Azure storage: include
-        /// a Shared Access Signature (SAS) granting read permissions on the blob, use
-        /// a managed identity with read permission, or set the ACL for the blob or its
-        /// container to allow public access.
+        /// Do not embed credentials in the URL. For Azure Blob Storage, use a managed
+        /// identity with read permission on the blob and specify it using
+        /// identityReference.
         /// </summary>
         [Newtonsoft.Json.JsonProperty(PropertyName = "httpUrl")]
         public string HttpUrl {get; set; }

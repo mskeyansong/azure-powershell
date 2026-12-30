@@ -21,9 +21,9 @@ license-header: MICROSOFT_MIT_NO_VERSION
 payload-flattening-threshold: 1
 # title: BatchManagementClient
 
-commit: eea7c005f673b4c72a97f4edda1a18217cfbca58
+commit: fe03f6284b62c767079c3f750d2e2f6c102dc6c9
 input-file:
-  - https://github.com/Azure/azure-rest-api-specs/blob/$(commit)/specification/batch/resource-manager/Microsoft.Batch/Batch/stable/2025-06-01/openapi.json
+  - https://github.com/Azure/azure-rest-api-specs/blob/$(commit)/specification/batch/resource-manager/Microsoft.Batch/Batch/stable/2026-10-01/openapi.json
 
 
 output-folder: Generated
