@@ -191,6 +191,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
         public void OtherBodiesAreLeftAsTheyAre()
         {
             Assert.Null(Track2Workarounds.FixAnswer(Encoding.UTF8.GetBytes("{\"id\":\"pool1\",\"state\":\"active\"}")));
+            Assert.Null(Track2Workarounds.FixAnswer(Encoding.UTF8.GetBytes(Answer("pool", false))));
             Assert.Null(Track2Workarounds.FixAnswer(Encoding.UTF8.GetBytes("<html>\"readIOps\"</html>")));
             Assert.Null(Track2Workarounds.FixAnswer(Encoding.UTF8.GetBytes("{\"readIOps\":\"12\",\"settings\":{\"a\":\"b\"}}")));
             Assert.Null(Track2Workarounds.FixRequest(Encoding.UTF8.GetBytes("{\"id\":\"pool1\",\"vmSize\":\"standard_d2s_v3\"}")));
