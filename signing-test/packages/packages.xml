@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- No code. Building it collects Azure.Core and every DLL it needs, for .NET Standard and for .NET Framework. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net472</TargetFrameworks>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- Same version as in the workflow, or pass it with -p:AzureCoreVersion=... -->
+    <AzureCoreVersion Condition="'$(AzureCoreVersion)' == ''">1.65.1</AzureCoreVersion>
+    <!-- Newer .NET SDKs can leave out packages that the framework already has. The test needs all of them. -->
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Core" Version="$(AzureCoreVersion)" />
+  </ItemGroup>
+</Project>
