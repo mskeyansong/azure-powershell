@@ -19,6 +19,7 @@
 -->
 ## Upcoming Release
 * Upgraded API version from 2024-07-01 to 2025-06-01.
+* Updated `Azure.Compute.Batch` from 1.0.0 to 1.1.0.
 
 ## Version 4.1.3
 

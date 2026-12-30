@@ -30,18 +30,17 @@ using STJsonException = System.Text.Json.JsonException;
 namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
 {
     /// <summary>
-    /// Works around three issues in Azure.Compute.Batch 1.0.0, until a newer version fixes them (then this folder goes):
-    /// 1. it reads 15 int64 values only as JSON text, but the service sends numbers;
-    /// 2. it writes URLs with Uri.AbsoluteUri, which fails for a registry server such as "myregistry.azurecr.io" and
-    ///    adds a "/" to "https://myregistry.azurecr.io";
+    /// Works around three issues in Azure.Compute.Batch 1.1.0, until a newer version fixes them (then this folder goes):
+    /// 1. it reads 13 int64 values only as JSON text, but the service can send numbers;
+    /// 2. it writes some URLs with Uri.AbsoluteUri, which can change the text;
     /// 3. it types VM extension settings as text, but they can be any JSON (bug 40599114).
     /// </summary>
     internal static class Track2Workarounds
     {
         /// <summary>
-        /// The int64 values Azure.Compute.Batch 1.0.0 reads only as text: file contentLength, the disk IOps of pool
-        /// resource statistics, and the IOps and task counts of job, job schedule and task statistics. No other model
-        /// has properties with these names.
+        /// The int64 values we convert to text: file contentLength, the IOps of job, job schedule and task statistics,
+        /// the task counts of job and job schedule statistics, and the two pool disk counts that 1.1.0 can already
+        /// read as numbers. No other model has properties with these names.
         /// </summary>
         internal static readonly ISet<string> Int64ReadAsText = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -49,7 +48,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
             "numSucceededTasks", "numFailedTasks", "numTaskRetries",
         };
 
-        /// <summary>The VM extension properties Azure.Compute.Batch 1.0.0 types as a dictionary of text.</summary>
+        /// <summary>The VM extension properties Azure.Compute.Batch types as a dictionary of text.</summary>
         internal static readonly ISet<string> ExtensionSettings = new HashSet<string>(StringComparer.Ordinal)
         {
             "settings", "protectedSettings",
@@ -188,7 +187,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
         }
 
         /// <summary>
-        /// Fixes an answer from the service so that Azure.Compute.Batch 1.0.0 can read it: the int64 values become
+        /// Fixes an answer from the service so that Azure.Compute.Batch can read it: the int64 values become
         /// text, extension settings that aren't text become marked text, and extension settings that aren't a JSON object
         /// become one marked setting (<see cref="JsonSettingPrefix"/>). Null when there's nothing to fix.
         /// </summary>

@@ -41,7 +41,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
             RecordingHandler handler = new RecordingHandler().On("GET /pools/pool1", HttpStatusCode.OK, PoolJson("pool1", "2.123456789"));
             global::Azure.Response<T2.BatchPool> response = NewClient(handler).GetPool("pool1", expand: new[] { "stats" });
 
-            // Azure.Compute.Batch 1.0.0 keeps about 7 digits; Track 1 kept 2.123456789.
+            // Azure.Compute.Batch keeps about 7 digits; Track 1 kept 2.123456789.
             Assert.Equal(2.1234567f, response.Value.PoolStatistics.ResourceStatistics.AvgCpuPercentage);
             JsonElement? json = Track2RawJson.Of(response.GetRawResponse());
             Assert.Equal(2.123456789, Track2RawJson.GetDouble(json, AverageCpu));

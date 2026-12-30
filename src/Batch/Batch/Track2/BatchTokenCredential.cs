@@ -23,8 +23,8 @@ using System.Threading.Tasks;
 namespace Microsoft.Azure.Commands.Batch.Track2
 {
     /// <summary>
-    /// Track 2 credential for Microsoft Entra ID sign-in. Azure.Compute.Batch always asks for the public-cloud scope
-    /// (https://batch.core.windows.net//.default), so this credential ignores the requested scope and returns the token
+    /// Track 2 credential for Microsoft Entra ID sign-in. Azure.Compute.Batch defaults to the public-cloud scope,
+    /// so this credential ignores the requested scope and returns the token
     /// that Az.Accounts issues for the Batch resource of the current cloud (BatchEndpointResourceId), the same way
     /// KeyVault, Storage and CosmosDB wrap their tokens.
     /// </summary>
