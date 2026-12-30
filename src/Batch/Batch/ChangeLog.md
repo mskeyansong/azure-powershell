@@ -37,6 +37,7 @@
     - Fixed these cmdlets failing with account keys on Windows PowerShell 5.1, except for calls that still need the old SDK.
     - Changed these cmdlets to also use the proxy variables `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` on Windows PowerShell 5.1, as on PowerShell 7.
     - Changed `Get-AzBatchNodeFileContent -DestinationPath` to open the local file only after the entire download succeeds, for calls through the new SDK. A failed download could previously leave it empty.
+* Updated `Azure.Compute.Batch` from 1.0.0 to 1.1.0.
 
 ## Version 4.1.3
 
