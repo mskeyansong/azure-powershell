@@ -330,7 +330,7 @@ namespace Tools.Common.Models
                             this.ConfirmImpact == other.ConfirmImpact &&
                             this.SupportsPaging == other.SupportsPaging;
             var thisDefaultSet = _parameterSets.Find(p => string.Equals(p.Name, this.DefaultParameterSetName, StringComparison.OrdinalIgnoreCase));
-            var otherDefaultSet = _parameterSets.Find(p => string.Equals(p.Name, other.DefaultParameterSetName, StringComparison.OrdinalIgnoreCase));
+            var otherDefaultSet = other.DefaultParameterSet;
             if (thisDefaultSet == null)
             {
                 if (otherDefaultSet != null)
