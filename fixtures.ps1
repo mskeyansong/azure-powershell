@@ -22,6 +22,15 @@ function Reply([int]$Status, $Data, [string]$Code) {
         }
         $headers += "Content-Length: $($bytes.Length)"
     }
+    # Use the SDK's wire user agent, independently of the debug headers used by the client.
+    if ($request.Headers['client-request-id']) {
+        $ua = $request.Headers['user-agent']
+        $sdk = if ($ua -like '*azsdk-net-Compute.Batch/*') { 'new' } elseif ($ua -like '*Microsoft.Azure.Batch.Protocol.BatchServiceClient/*') { 'old' } else { throw 'Unknown SDK' }
+        if ($request.Headers.ContainsKey('x-ms-client-request-id') -and !$request.Headers['x-ms-client-request-id']) { throw 'Empty x-ms-client-request-id' }
+        $target = ($request.First -split ' ')[1]
+        if ($request.Headers['ocp-range']) { $target += "&ocp-range=$($request.Headers['ocp-range'])" }
+        $wire.Add("$actual $sdk SDK, $($request.Method) $([uri]::UnescapeDataString($target)) -> $([Net.HttpStatusCode]$Status)")
+    }
     [IO.File]::AppendAllText("$out\wire.txt", "$mode $($request.First) $actual -> $Status $Code client=$($request.Headers['client-request-id']) service=$replyId`n")
     Send-Text $stream (($headers -join "`r`n") + "`r`n`r`n")
     if ($bytes.Length) { $stream.Write($bytes, 0, $bytes.Length) }

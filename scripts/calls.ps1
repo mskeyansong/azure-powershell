@@ -52,7 +52,7 @@ function Call([string]$Name, [string]$Expect, [scriptblock]$Do) {
     $trace = $null
     if ($Name -eq '250 tasks at once' -and $Module -like '*\released' -and $Auth -eq 'entra') {
         $queue = [Collections.Concurrent.ConcurrentQueue[string]]::new()
-        $trace = [Microsoft.Azure.Commands.ResourceManager.Common.ServiceClientTracingInterceptor]::new($queue, $null, $null)
+        $trace = [Microsoft.Azure.Commands.ResourceManager.Common.ServiceClientTracingInterceptor]::new($queue, $null, [Management.Automation.Language.NullString]::Value)
         [Microsoft.Rest.ServiceClientTracing]::AddTracingInterceptor($trace)
     }
     try { & $Do *>&1 | ForEach-Object { if (-not $trace -or $_ -isnot [Management.Automation.DebugRecord]) { $null = $all.Add($_) } } }
@@ -62,10 +62,6 @@ function Call([string]$Name, [string]$Expect, [scriptblock]$Do) {
     $sent = New-Object Collections.ArrayList; $objects = New-Object Collections.ArrayList; $errors = @(); $ids = @(); $texts = @(); $reply = ''; $answered = @{}
     foreach ($x in $all) {
         if ($x -is [Management.Automation.DebugRecord]) {
-            if ($Name -in '250 tasks at once','tasks of a piped job','remove a task') {
-                $sample = ($x.Message -split '\r?\n') -match '^\s*(?:HTTP (?:Method|REQUEST|RESPONSE)|Status Code|Absolute Uri|User-Agent|[\w-]*request-id|ocp-range|Accept-Language|GET|POST|DELETE|https://127\.0\.0\.1|OK)\b'
-                if ($sample) { [IO.File]::AppendAllText("$Out.trace.txt", "$Name :: " + ($sample -join ' ') + "`n") }
-            }
             if ($x.Message -match 'HTTP REQUEST =') {
                 $reply = ''
                 $sdk = if ($x.Message -match '(?im)^\s*x-ms-return-client-request-id\s*:') { 'new' } else { 'old' }

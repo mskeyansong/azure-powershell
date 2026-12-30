@@ -14,6 +14,7 @@ $engines = @{}
 foreach ($program in Get-Command dotnet.exe,pwsh.exe,powershell.exe -CommandType Application -All) { $engines[$program.Source] = $program.Source }
 foreach ($branch in '31','pr8-deletes') { $engines[$branch] = "C:\day\src\$branch\src\Batch\Batch.Test\bin\Debug\net8.0\testhost.exe" }
 $servers = @{}; $problems = 0; $trusted = $false
+$wire = [Collections.Generic.List[string]]::new()
 try {
     'Enabling loopback-only egress for both shells and test hosts.' | Set-Content "$out\stage.txt"
     Block-Egress
@@ -62,7 +63,19 @@ try {
     }
     $child.WaitForExit()
     if ($child.ExitCode -or $problems) { throw "Windows exited $($child.ExitCode); server/authentication errors: $problems" }
-    Add-Content "$out\stage.txt" '22 windows complete. No offline differences. No live evidence.'
+    $captured = @(foreach ($file in Get-ChildItem $out -Filter '*-*-*-*.json') {
+        $data = Get-Content $file.FullName -Raw | ConvertFrom-Json
+        $auth = if ($data.Auth -eq 'key') { 'key' } else { 'token' }
+        foreach ($sent in $data.Calls.Sent) { "$auth $([uri]::UnescapeDataString($sent))" }
+    })
+    $diff = @(Compare-Object ($wire | Sort-Object) ($captured | Sort-Object) -CaseSensitive)
+    if ($diff) {
+        $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } | Set-Content "$out\wire-diff.txt"
+        throw "Wire and captured requests differ: $($diff.Count). See wire-diff.txt."
+    }
+    $summary = "22 windows complete. All $($wire.Count) SDK requests match the wire. No offline differences. No live evidence."
+    Add-Content "$out\stage.txt" $summary
+    Add-Content $env:GITHUB_STEP_SUMMARY $summary
 } catch {
     Add-Content "$out\stage.txt" "Failure at $($_.InvocationInfo.ScriptLineNumber): $_"
     throw
