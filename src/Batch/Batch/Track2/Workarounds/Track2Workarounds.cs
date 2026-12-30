@@ -38,13 +38,13 @@ namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
     internal static class Track2Workarounds
     {
         /// <summary>
-        /// The int64 values we convert to text: file contentLength, the IOps of job, job schedule and task statistics,
-        /// the task counts of job and job schedule statistics, and the two pool disk counts that 1.1.0 can already
-        /// read as numbers. No other model has properties with these names.
+        /// The 13 int64 values Azure.Compute.Batch reads only as text: file contentLength, the IOps of job,
+        /// job schedule and task statistics, and the task counts of job and job schedule statistics. No other model
+        /// has properties with these names.
         /// </summary>
         internal static readonly ISet<string> Int64ReadAsText = new HashSet<string>(StringComparer.Ordinal)
         {
-            "contentLength", "diskReadIOps", "diskWriteIOps", "readIOps", "writeIOps",
+            "contentLength", "readIOps", "writeIOps",
             "numSucceededTasks", "numFailedTasks", "numTaskRetries",
         };
 
