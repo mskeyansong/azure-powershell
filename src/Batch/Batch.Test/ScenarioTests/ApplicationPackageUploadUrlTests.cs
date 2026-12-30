@@ -83,6 +83,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.ScenarioTests
             Assert.Null(error);
             Assert.Equal(new[] { "POST " + PackagePath + "/activate", "GET " + PackagePath }, service.Requests.Select(r => r.Method + " " + r.Uri.AbsolutePath));
             Assert.Equal(StorageUrl, PSObject.AsPSObject(package).Properties["StorageUrl"].Value);
+            Assert.Equal(new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc), PSObject.AsPSObject(package).Properties["StorageUrlExpiry"].Value);
             Assert.NotEmpty(printed);
             Assert.DoesNotContain(printed, line => line.Contains(Signature));
         }

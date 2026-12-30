@@ -19,6 +19,7 @@
 -->
 ## Upcoming Release
 * Upgraded API version from 2024-07-01 to 2025-06-01.
+* [Breaking Change] Upgraded API version from 2025-06-01 to 2026-10-01. `StorageUrl` and `StorageUrlExpiry` are now always empty in the output of `Get-AzBatchApplicationPackage` and `New-AzBatchApplicationPackage`, because the service returns them only when a package is created or updated. To upload a package, use `New-AzBatchApplicationPackage -FilePath`. Learn more at https://learn.microsoft.com/azure/batch/batch-application-packages#supported-upload-workflow
 
 ## Version 4.1.3
 

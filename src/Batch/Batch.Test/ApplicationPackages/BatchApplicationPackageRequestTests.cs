@@ -226,8 +226,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.ApplicationPackages
                 'properties': {
                     'state': 'Active',
                     'format': 'zip',
-                    'storageUrl': 'https://storage01.blob.core.windows.net/app-application01/application01-" + version + @".zip',
-                    'storageUrlExpiry': '2026-11-29T09:00:00Z',
                     'lastActivationTime': '" + lastActivationTime + @"'
                 }
             }");
@@ -239,8 +237,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.ApplicationPackages
             Assert.Equal("1.0", package.Name);
             Assert.Equal(PackageState.Active, package.State);
             Assert.Equal("zip", package.Format);
-            Assert.Equal("https://storage01.blob.core.windows.net/app-application01/application01-1.0.zip", package.StorageUrl);
-            Assert.Equal(new DateTime(2026, 11, 29, 9, 0, 0, DateTimeKind.Utc), package.StorageUrlExpiry);
+            Assert.Null(package.StorageUrl);
+            Assert.Null(package.StorageUrlExpiry);
             Assert.Equal(new DateTime(2026, 11, 28, 9, 0, 0, DateTimeKind.Utc), package.LastActivationTime);
         }
     }

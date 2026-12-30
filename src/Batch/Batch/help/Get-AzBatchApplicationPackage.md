@@ -33,8 +33,8 @@ Format             : zip
 State              : Active
 Version            : 1.0
 LastActivationTime : 13/05/2016 4:03:24 AM
-StorageUrl         : https://contosobatch.blob.core.windows.net/app-test
-StorageUrlExpiry   : 13/05/2016 8:04:44 AM
+StorageUrl         :
+StorageUrlExpiry   :
 Id                 : litware
 ```
 

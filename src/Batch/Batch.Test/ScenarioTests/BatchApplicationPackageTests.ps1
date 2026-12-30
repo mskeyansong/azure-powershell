@@ -306,10 +306,10 @@ function Test-GetApplicationPackage
     $failure = $null
     try
     {
-        # The answers to these calls carry the package's storage URL, with a SAS that allows writing. The test framework
-        # turns on the debug stream, where Azure PowerShell writes each request and response with its body, and prints it
-        # and the error when a test fails: -Debug:$false keeps these calls out of the debug stream. The packages stay in
-        # variables, out of the output.
+        # Before API 2026-10-01, the answers to these calls could carry the package's storage URL, with a SAS that allows
+        # writing. The test framework turns on the debug stream, where Azure PowerShell writes each request and response
+        # with its body, and prints it and the error when a test fails: -Debug:$false keeps these calls out of the debug
+        # stream. The packages stay in variables, out of the output.
         $call = "New-AzBatchApplicationPackage"
         $addAppPack = New-AzBatchApplicationPackage -ResourceGroupName $resourceGroup -AccountName $batchAccountName -ApplicationName $applicationName -ApplicationVersion $applicationVersion -Format "zip" -ActivateOnly -ErrorAction Stop -Debug:$false
         $call = "Get-AzBatchApplicationPackage"
@@ -329,6 +329,13 @@ function Test-GetApplicationPackage
         Assert-AreEqual 1 $appPacks.Count "The application doesn't have 1 package."
         Assert-AreEqual $applicationVersion $appPacks[0].Name "The listed package's Name isn't the version."
         Assert-AreEqual 'Active' $appPacks[0].State "The listed package's State isn't Active."
+
+        # The service returns these two only when a package is created or updated.
+        foreach ($package in $addAppPack, $appPack, $appPacks[0])
+        {
+            Assert-Null $package.StorageUrl "A package that was read has a StorageUrl."
+            Assert-Null $package.StorageUrlExpiry "A package that was read has a StorageUrlExpiry."
+        }
     }
     catch
     {
