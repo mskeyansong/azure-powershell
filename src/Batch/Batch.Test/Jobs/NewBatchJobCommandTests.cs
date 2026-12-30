@@ -276,5 +276,33 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
             Assert.Equal(sshUser.LinuxUserConfiguration.Gid, requestParameters.PoolInfo.AutoPoolSpecification.Pool.UserAccounts[2].LinuxUserConfiguration.Gid);
             Assert.Equal(sshUser.LinuxUserConfiguration.SshPrivateKey, requestParameters.PoolInfo.AutoPoolSpecification.Pool.UserAccounts[2].LinuxUserConfiguration.SshPrivateKey);
         }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void NewBatchJobSendsNoAuthenticationTokenSettings()
+        {
+            Assert.Null(typeof(PSJobManagerTask).GetProperty("AuthenticationTokenSettings"));
+
+            BatchAccountContext context = BatchTestHelpers.CreateBatchContextWithKeys();
+            cmdlet.BatchContext = context;
+            cmdlet.Id = "job-id";
+            cmdlet.PoolInformation = new PSPoolInformation { PoolId = "pool1" };
+            cmdlet.JobManagerTask = new PSJobManagerTask("jobManager", "cmd /c echo job manager");
+            cmdlet.JobManagerTask.omObject.AuthenticationTokenSettings = new Microsoft.Azure.Batch.AuthenticationTokenSettings { Access = Microsoft.Azure.Batch.Common.AccessScope.Job };
+
+            JobAddParameter requestParameters = null;
+            RequestInterceptor interceptor = BatchTestHelpers.CreateFakeServiceResponseInterceptor<
+                JobAddParameter,
+                JobAddOptions,
+                AzureOperationHeaderResponse<JobAddHeaders>>(requestAction: (r) =>
+                {
+                    requestParameters = r.Parameters;
+                });
+            cmdlet.AdditionalBehaviors = new List<BatchClientBehavior>() { interceptor };
+            cmdlet.ExecuteCmdlet();
+
+            Assert.Equal("jobManager", requestParameters.JobManagerTask.Id);
+            Assert.Null(requestParameters.JobManagerTask.AuthenticationTokenSettings);
+        }
     }
 }

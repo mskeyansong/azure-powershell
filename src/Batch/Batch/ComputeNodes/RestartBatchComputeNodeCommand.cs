@@ -17,7 +17,6 @@ using Microsoft.Azure.Batch.Common;
 using Microsoft.Azure.Commands.Batch.Models;
 using System.Management.Automation;
 using Constants = Microsoft.Azure.Commands.Batch.Utils.Constants;
-using Microsoft.WindowsAzure.Commands.Common.CustomAttributes;
 
 namespace Microsoft.Azure.Commands.Batch
 {
@@ -38,9 +37,9 @@ namespace Microsoft.Azure.Commands.Batch
         [ValidateNotNullOrEmpty]
         public PSComputeNode ComputeNode { get; set; }
 
-        [CmdletParameterBreakingChangeWithVersion("RebootOption", "18.0.0", "5.0.0", ChangeDescription = "The Batch API has deprecated the RetainedData value, and a newer API version removes it, so RetainedData is being removed from this parameter (Requeue, Terminate and TaskCompletion stay). Use TaskCompletion instead, and upload task data to Azure Storage in your task.")]
         [Parameter(Position = 2)]
         [ValidateNotNullOrEmpty]
+        [ValidateSet(nameof(ComputeNodeRebootOption.Requeue), nameof(ComputeNodeRebootOption.Terminate), nameof(ComputeNodeRebootOption.TaskCompletion))]
         public ComputeNodeRebootOption? RebootOption { get; set; }
 
         protected override void ExecuteCmdletImpl()

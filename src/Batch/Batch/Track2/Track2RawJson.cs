@@ -21,10 +21,8 @@ using System.Text.Json;
 namespace Microsoft.Azure.Commands.Batch.Track2
 {
     /// <summary>
-    /// Reads values from the service's answer as it was sent, for values Azure.Compute.Batch 1.0.0 can't keep: it reads
-    /// 16 statistics as float, which keeps about 7 digits (2.123456789 becomes 2.1234567), where Track 1 read double.
-    /// The values: the 9 pool resource statistics, the read and write GiB of job, job schedule and task statistics, and
-    /// the total core hours of pool usage metrics.
+    /// Reads pool resource statistics and the read and write GiB of job, job schedule and task statistics as sent.
+    /// Azure.Compute.Batch 1.0.0 reads them as float, which keeps about 7 digits, where Track 1 read double.
     /// </summary>
     internal static class Track2RawJson
     {

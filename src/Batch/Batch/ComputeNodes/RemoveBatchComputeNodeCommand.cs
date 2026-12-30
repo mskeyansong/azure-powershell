@@ -19,7 +19,6 @@ using Microsoft.Azure.Commands.Batch.Properties;
 using System;
 using System.Management.Automation;
 using Constants = Microsoft.Azure.Commands.Batch.Utils.Constants;
-using Microsoft.WindowsAzure.Commands.Common.CustomAttributes;
 
 namespace Microsoft.Azure.Commands.Batch
 {
@@ -41,8 +40,9 @@ namespace Microsoft.Azure.Commands.Batch
         [ValidateNotNullOrEmpty]
         public PSComputeNode ComputeNode { get; set; }
 
-        [CmdletParameterBreakingChangeWithVersion("DeallocationOption", "18.0.0", "5.0.0", ChangeDescription = "The Batch API has deprecated the RetainedData value, and a newer API version removes it, so RetainedData is being removed from this parameter (Requeue, Terminate and TaskCompletion stay). Use TaskCompletion instead, and upload task data to Azure Storage in your task.")]
         [Parameter]
+        [NullMeansRequeue]
+        [ValidateSet(nameof(ComputeNodeDeallocationOption.Requeue), nameof(ComputeNodeDeallocationOption.Terminate), nameof(ComputeNodeDeallocationOption.TaskCompletion))]
         public ComputeNodeDeallocationOption? DeallocationOption { get; set; }
 
         [Parameter]
@@ -67,6 +67,15 @@ namespace Microsoft.Azure.Commands.Batch
                 Resources.RemoveComputeNode,
                 computeNodeIds,
                 () => BatchClient.RemoveComputeNodesFromPool(parameters));
+        }
+
+        // ValidateSet refuses $null, which this parameter has always accepted for the default, Requeue.
+        internal sealed class NullMeansRequeueAttribute : ArgumentTransformationAttribute
+        {
+            public override object Transform(EngineIntrinsics engineIntrinsics, object inputData)
+            {
+                return inputData ?? ComputeNodeDeallocationOption.Requeue;
+            }
         }
     }
 }

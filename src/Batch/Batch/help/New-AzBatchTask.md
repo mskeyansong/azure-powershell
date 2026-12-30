@@ -16,8 +16,7 @@ Creates a Batch task under a job.
 ### JobId_Single (Default)
 ```
 New-AzBatchTask -JobId <String> -Id <String> [-DisplayName <String>] -CommandLine <String>
- [-ResourceFiles <PSResourceFile[]>] [-EnvironmentSettings <IDictionary>]
- [-AuthenticationTokenSettings <PSAuthenticationTokenSettings>] [-UserIdentity <PSUserIdentity>]
+ [-ResourceFiles <PSResourceFile[]>] [-EnvironmentSettings <IDictionary>] [-UserIdentity <PSUserIdentity>]
  [-AffinityInformation <PSAffinityInformation>] [-Constraints <PSTaskConstraints>]
  [-MultiInstanceSettings <PSMultiInstanceSettings>] [-DependsOn <TaskDependencies>]
  [-ApplicationPackageReferences <PSApplicationPackageReference[]>] [-OutputFile <PSOutputFile[]>]
@@ -43,8 +42,7 @@ New-AzBatchTask [-Job <PSCloudJob>] [-Tasks <PSCloudTask[]>] -BatchContext <Batc
 ### JobObject_Single
 ```
 New-AzBatchTask [-Job <PSCloudJob>] -Id <String> [-DisplayName <String>] -CommandLine <String>
- [-ResourceFiles <PSResourceFile[]>] [-EnvironmentSettings <IDictionary>]
- [-AuthenticationTokenSettings <PSAuthenticationTokenSettings>] [-UserIdentity <PSUserIdentity>]
+ [-ResourceFiles <PSResourceFile[]>] [-EnvironmentSettings <IDictionary>] [-UserIdentity <PSUserIdentity>]
  [-AffinityInformation <PSAffinityInformation>] [-Constraints <PSTaskConstraints>]
  [-MultiInstanceSettings <PSMultiInstanceSettings>] [-DependsOn <TaskDependencies>]
  [-ApplicationPackageReferences <PSApplicationPackageReference[]>] [-OutputFile <PSOutputFile[]>]
@@ -121,14 +119,7 @@ $outputFile = New-Object Microsoft.Azure.Commands.Batch.Models.PSOutputFile "*.t
 New-AzBatchTask -JobId "Job-000001" -Id "Task23" -CommandLine "cmd /c dir /s" -OutputFile $outputFile -BatchContext $Context
 ```
 
-### Example 6: Add a task with authentication token settings
-```powershell
-$authSettings = New-Object Microsoft.Azure.Commands.Batch.Models.PSAuthenticationTokenSettings
-$authSettings.Access = "Job"
-New-AzBatchTask -JobId "Job-000001" -Id "Task23" -CommandLine "cmd /c dir /s" -AuthenticationTokenSettings $authSettings -BatchContext $Context
-```
-
-### Example 7: Add a task which runs in a container
+### Example 6: Add a task which runs in a container
 ```powershell
 $Context = Get-AzBatchAccountKey -AccountName "ContosoBatchAccount"
 New-AzBatchTask -JobId "Job-000001" -Id "Task23" -CommandLine "cmd /c dir /s" -ContainerSettings (New-Object Microsoft.Azure.Commands.Batch.Models.PSTaskContainerSettings "containerImageName") -BatchContext $Context
@@ -176,26 +167,6 @@ To set a default version, use Set-AzBatchApplication with the *DefaultVersion* p
 Type: Microsoft.Azure.Commands.Batch.Models.PSApplicationPackageReference[]
 Parameter Sets: JobId_Single, JobObject_Single
 Aliases: ApplicationPackageReference
-
-Required: False
-Position: Named
-Default value: None
-Accept pipeline input: False
-Accept wildcard characters: False
-```
-
-### -AuthenticationTokenSettings
-The settings for an authentication token that the task can use to perform Batch service operations.
-If this is set, the Batch service provides the task with an authentication token which can be used to
-authenticate Batch service operations without requiring an account access key. The token is provided via the
-AZ_BATCH_AUTHENTICATION_TOKEN environment variable. The operations that the task can carry out using the token
-depend on the settings. For example, a task can request job permissions in order to add other tasks to the job,
-or check the status of the job or of other tasks.
-
-```yaml
-Type: Microsoft.Azure.Commands.Batch.Models.PSAuthenticationTokenSettings
-Parameter Sets: JobId_Single, JobObject_Single
-Aliases:
 
 Required: False
 Position: Named

@@ -50,7 +50,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [InlineData(ComputeNodeRebootOption.Requeue, "requeue")]
         [InlineData(ComputeNodeRebootOption.Terminate, "terminate")]
         [InlineData(ComputeNodeRebootOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeRebootOption.RetainedData, "retaineddata")]
         [InlineData(null, null)]
         public void RestartBatchComputeNodeSendsEachRebootOption(ComputeNodeRebootOption? option, string sent)
         {
@@ -67,7 +66,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [InlineData(ComputeNodeReimageOption.Requeue, "requeue")]
         [InlineData(ComputeNodeReimageOption.Terminate, "terminate")]
         [InlineData(ComputeNodeReimageOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeReimageOption.RetainedData, "retaineddata")]
         [InlineData(null, null)]
         public void ResetBatchComputeNodeSendsEachReimageOption(ComputeNodeReimageOption? option, string sent)
         {
@@ -100,7 +98,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [InlineData(ComputeNodeDeallocationOption.Requeue, "requeue")]
         [InlineData(ComputeNodeDeallocationOption.Terminate, "terminate")]
         [InlineData(ComputeNodeDeallocationOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeDeallocationOption.RetainedData, "retaineddata")]
         public void RemoveBatchComputeNodeSendsEachDeallocationOption(ComputeNodeDeallocationOption option, string sent)
         {
             service.Handler.On("POST /pools/pool1/removenodes", HttpStatusCode.Accepted);

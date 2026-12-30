@@ -18,6 +18,9 @@
         - Additional information about change #1
 -->
 ## Upcoming Release
+* Removed `Get-AzBatchPoolUsageMetric` and its alias `Get-AzBatchPoolUsageMetrics`. The Batch service retired pool usage metrics on September 30, 2024.
+* Removed `AuthenticationTokenSettings` from `New-AzBatchTask`, `PSCloudTask` and `PSJobManagerTask`. The Batch service retired task authentication tokens on September 30, 2024.
+* Removed the `RetainedData` value from `Remove-AzBatchComputeNode`, `Reset-AzBatchComputeNode`, `Restart-AzBatchComputeNode` and `Start-AzBatchPoolResize`. Use `TaskCompletion` instead, and upload task data to Azure Storage in your task.
 * Upgraded API version from 2024-07-01 to 2025-06-01.
 
 ## Version 4.1.3

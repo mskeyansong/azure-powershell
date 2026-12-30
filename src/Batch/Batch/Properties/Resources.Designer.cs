@@ -556,24 +556,6 @@ namespace Microsoft.Azure.Commands.Batch.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Getting usage metrics, aggregated for pools with the filter {0}..
-        /// </summary>
-        internal static string GetPoolUsageMetricsByFilter {
-            get {
-                return ResourceManager.GetString("GetPoolUsageMetricsByFilter", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Getting usage metrics, aggregated for pools..
-        /// </summary>
-        internal static string GetPoolUsageMetricsByNoFilter {
-            get {
-                return ResourceManager.GetString("GetPoolUsageMetricsByNoFilter", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Getting private endpoint connection &quot;{0}&quot;.
         /// </summary>
         internal static string GetPrivateEndpointConnectionByName {

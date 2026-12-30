@@ -445,12 +445,6 @@
   <data name="GetAllPoolsLifetimeStatistics" xml:space="preserve">
     <value>Getting lifetime statistics for all of the pools.</value>
   </data>
-  <data name="GetPoolUsageMetricsByNoFilter" xml:space="preserve">
-    <value>Getting usage metrics, aggregated for pools.</value>
-  </data>
-  <data name="GetPoolUsageMetricsByFilter" xml:space="preserve">
-    <value>Getting usage metrics, aggregated for pools with the filter {0}.</value>
-  </data>
   <data name="GetJobPreparationAndReleaseStatus" xml:space="preserve">
     <value>Getting job preparation and release status for job "{0}"</value>
   </data>

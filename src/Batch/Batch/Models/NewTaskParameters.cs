@@ -93,11 +93,6 @@ namespace Microsoft.Azure.Commands.Batch.Models
         public PSExitConditions ExitConditions { get; set; }
 
         /// <summary>
-        /// The settings for an authentication token that the task can use to perform Batch service operations.
-        /// </summary>
-        public PSAuthenticationTokenSettings AuthenticationTokenSettings { get; set; }
-
-        /// <summary>
         /// The output file details
         /// </summary>
         public PSOutputFile[] OutputFiles { get; set; }

@@ -90,7 +90,7 @@ CmdletsToExport = 'Disable-AzBatchAutoScale', 'Disable-AzBatchComputeNodeSchedul
                'Get-AzBatchJobSchedule', 'Get-AzBatchLocationQuota', 
                'Get-AzBatchNodeFile', 'Get-AzBatchNodeFileContent', 
                'Get-AzBatchPool', 'Get-AzBatchPoolNodeCount', 
-               'Get-AzBatchPoolUsageMetric', 'Get-AzBatchRemoteLoginSetting', 
+               'Get-AzBatchRemoteLoginSetting',
                'Get-AzBatchSubtask', 'Get-AzBatchSupportedImage', 
                'Get-AzBatchSupportedVirtualMachineSku', 'Get-AzBatchTask', 
                'Get-AzBatchTaskCount', 'Get-AzBatchTaskSlotCount', 
@@ -117,7 +117,7 @@ CmdletsToExport = 'Disable-AzBatchAutoScale', 'Disable-AzBatchComputeNodeSchedul
 
 # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no aliases to export.
 AliasesToExport = 'Get-AzBatchAccountKeys', 'Get-AzBatchLocationQuotas', 
-               'Get-AzBatchPoolNodeCounts', 'Get-AzBatchPoolUsageMetrics', 
+               'Get-AzBatchPoolNodeCounts',
                'Get-AzBatchRemoteLoginSettings', 'Get-AzBatchSubscriptionQuotas', 
                'Get-AzBatchSupportedVMSku', 'Get-AzBatchTaskCounts', 
                'Reactivate-AzBatchTask'

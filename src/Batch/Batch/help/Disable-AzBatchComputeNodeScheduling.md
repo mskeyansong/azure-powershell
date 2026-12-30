@@ -39,7 +39,6 @@ This enables those tasks to be rescheduled on another compute node.
 - Terminate the tasks and remove them from the job queue.
 Tasks stopped in this manner will not be rescheduled. 
 - Wait for all the tasks currently being executed to complete and then disable task scheduling on the compute node. 
-- Wait for all the running tasks to complete and all the data retention periods to expire, and then disable task scheduling on the compute node.
 
 ## EXAMPLES
 

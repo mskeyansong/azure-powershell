@@ -272,18 +272,16 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
 
         [Fact]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void NewBatchTaskAuthTokenSettingsGetsPassedToRequest()
+        public void NewBatchTaskSendsNoAuthenticationTokenSettings()
         {
+            Assert.Null(typeof(NewBatchTaskCommand).GetProperty("AuthenticationTokenSettings"));
+
             BatchAccountContext context = BatchTestHelpers.CreateBatchContextWithKeys();
             cmdlet.BatchContext = context;
 
             cmdlet.Id = "testTask";
             cmdlet.JobId = "testJob";
             cmdlet.CommandLine = "cmd /c echo hello";
-            cmdlet.AuthenticationTokenSettings = new PSAuthenticationTokenSettings
-            {
-                Access = Azure.Batch.Common.AccessScope.Job
-            };
 
             TaskAddParameter requestParameters = null;
 
@@ -298,9 +296,40 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
             cmdlet.AdditionalBehaviors = new List<BatchClientBehavior>() { interceptor };
             cmdlet.ExecuteCmdlet();
 
-            // Verify the request parameters match the cmdlet parameters
-            Assert.Equal(cmdlet.AuthenticationTokenSettings.Access.ToString().ToLowerInvariant(), 
-                requestParameters.AuthenticationTokenSettings.Access.Single().ToString().ToLowerInvariant());
+            Assert.NotNull(requestParameters);
+            Assert.Null(requestParameters.AuthenticationTokenSettings);
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void NewBatchTaskCollectionSendsNoAuthenticationTokenSettings()
+        {
+            Assert.Null(typeof(PSCloudTask).GetProperty("AuthenticationTokenSettings"));
+
+            BatchAccountContext context = BatchTestHelpers.CreateBatchContextWithKeys();
+            cmdlet.BatchContext = context;
+            cmdlet.JobId = "job-collection";
+            PSCloudTask task = new PSCloudTask("task1", "cmd /c echo task1");
+            task.omObject.AuthenticationTokenSettings = new Microsoft.Azure.Batch.AuthenticationTokenSettings { Access = Microsoft.Azure.Batch.Common.AccessScope.Job };
+            cmdlet.Tasks = new[] { task };
+
+            IList<TaskAddParameter> requestCollection = null;
+            Action<BatchRequest<
+                IList<TaskAddParameter>,
+                TaskAddCollectionOptions,
+                AzureOperationResponse<TaskAddCollectionResult, TaskAddCollectionHeaders>>> extractCollection =
+                (request) =>
+                {
+                    requestCollection = request.Parameters;
+                };
+            RequestInterceptor interceptor = BatchTestHelpers.CreateFakeServiceResponseInterceptor(
+                responseToUse: BatchTestHelpers.CreateTaskCollectionResponse(cmdlet.Tasks),
+                requestAction: extractCollection);
+            cmdlet.AdditionalBehaviors = new List<BatchClientBehavior>() { interceptor };
+            cmdlet.ExecuteCmdlet();
+
+            Assert.Equal("task1", requestCollection.Single().Id);
+            Assert.Null(requestCollection.Single().AuthenticationTokenSettings);
         }
 
         [Fact]

@@ -140,5 +140,36 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             Assert.Equal(cmdlet.Metadata[requestParameters.Metadata[0].Name], requestParameters.Metadata[0].Value);
             Assert.Equal(cmdlet.Metadata[requestParameters.Metadata[1].Name], requestParameters.Metadata[1].Value);
         }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void NewBatchJobScheduleSendsNoAuthenticationTokenSettings()
+        {
+            BatchAccountContext context = BatchTestHelpers.CreateBatchContextWithKeys();
+            cmdlet.BatchContext = context;
+            cmdlet.Id = "testJobSchedule";
+            cmdlet.Schedule = new Models.PSSchedule();
+            Models.PSJobManagerTask jobManager = new Models.PSJobManagerTask("jobManager", "cmd /c echo job manager");
+            jobManager.omObject.AuthenticationTokenSettings = new Microsoft.Azure.Batch.AuthenticationTokenSettings { Access = Microsoft.Azure.Batch.Common.AccessScope.Job };
+            cmdlet.JobSpecification = new Models.PSJobSpecification
+            {
+                JobManagerTask = jobManager,
+                PoolInformation = new Models.PSPoolInformation { PoolId = "pool1" },
+            };
+
+            JobScheduleAddParameter requestParameters = null;
+            RequestInterceptor interceptor = BatchTestHelpers.CreateFakeServiceResponseInterceptor<
+                JobScheduleAddParameter,
+                JobScheduleAddOptions,
+                AzureOperationHeaderResponse<JobScheduleAddHeaders>>(requestAction: (r) =>
+                {
+                    requestParameters = r.Parameters;
+                });
+            cmdlet.AdditionalBehaviors = new List<BatchClientBehavior>() { interceptor };
+            cmdlet.ExecuteCmdlet();
+
+            Assert.Equal("jobManager", requestParameters.JobSpecification.JobManagerTask.Id);
+            Assert.Null(requestParameters.JobSpecification.JobManagerTask.AuthenticationTokenSettings);
+        }
     }
 }

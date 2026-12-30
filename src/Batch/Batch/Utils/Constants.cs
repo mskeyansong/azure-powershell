@@ -28,7 +28,6 @@ namespace Microsoft.Azure.Commands.Batch.Utils
 
         // Batch Service cmdlet nouns
         public const string AzureBatchPool = "AzureBatchPool";
-        public const string AzureBatchPoolUsageMetrics = "AzureBatchPoolUsageMetrics";
         public const string AzureBatchPoolResize = "AzureBatchPoolResize";
         public const string AzureBatchComputeNode = "AzureBatchComputeNode";
         public const string AzureBatchComputeNodeExtension = "AzureBatchComputeNodeExtension";

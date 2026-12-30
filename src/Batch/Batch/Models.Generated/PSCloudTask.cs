@@ -38,8 +38,6 @@ namespace Microsoft.Azure.Commands.Batch.Models
         
         private IList<PSApplicationPackageReference> applicationPackageReferences;
         
-        private PSAuthenticationTokenSettings authenticationTokenSettings;
-        
         private PSComputeNodeInformation computeNodeInformation;
         
         private PSTaskConstraints constraints;
@@ -135,31 +133,6 @@ namespace Microsoft.Azure.Commands.Batch.Models
                     this.omObject.ApplicationPackageReferences = new List<Microsoft.Azure.Batch.ApplicationPackageReference>();
                 }
                 this.applicationPackageReferences = value;
-            }
-        }
-        
-        public PSAuthenticationTokenSettings AuthenticationTokenSettings
-        {
-            get
-            {
-                if (((this.authenticationTokenSettings == null) 
-                            && (this.omObject.AuthenticationTokenSettings != null)))
-                {
-                    this.authenticationTokenSettings = new PSAuthenticationTokenSettings(this.omObject.AuthenticationTokenSettings);
-                }
-                return this.authenticationTokenSettings;
-            }
-            set
-            {
-                if ((value == null))
-                {
-                    this.omObject.AuthenticationTokenSettings = null;
-                }
-                else
-                {
-                    this.omObject.AuthenticationTokenSettings = value.omObject;
-                }
-                this.authenticationTokenSettings = value;
             }
         }
         

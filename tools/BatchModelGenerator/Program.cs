@@ -51,19 +51,23 @@ namespace PSModelGenerator
             {"Microsoft.Azure.Batch.CloudJobSchedule", new string[] {"CustomBehaviors"}},
             {"Microsoft.Azure.Batch.CloudPool", new string[] {"CustomBehaviors", "CertificateReferences", "CurrentNodeCommunicationMode", "ResourceTags", "TargetNodeCommunicationMode"}},
             // Hide file staging for now - users can use storage cmdlets to upload files and generate SAS tokens
-            {"Microsoft.Azure.Batch.CloudTask", new string[] {"CustomBehaviors", "FilesToStage"}},
+            {"Microsoft.Azure.Batch.CloudTask", new string[] {"CustomBehaviors", "FilesToStage", "AuthenticationTokenSettings"}},
             {"Microsoft.Azure.Batch.ComputeNode", new string[] {"CustomBehaviors", "CertificateReferences"}},
             {"Microsoft.Azure.Batch.ComputeNodeUser", new string[] {"CustomBehaviors"}},
+            {"Microsoft.Azure.Batch.JobManagerTask", new string[] {"AuthenticationTokenSettings"}},
             {"Microsoft.Azure.Batch.NodeFile", new string[] {"CustomBehaviors"}},
             {"Microsoft.Azure.Batch.PoolSpecification", new string[] {"CertificateReferences", "ResourceTags", "TargetNodeCommunicationMode"}},
         };
 
         // Certificate models were removed in Az.Batch 4.0.0 together with the certificate cmdlets.
+        // The Batch service also retired task authentication tokens and pool usage metrics.
         private static readonly HashSet<string> OmittedTypes = new()
         {
+            "Microsoft.Azure.Batch.AuthenticationTokenSettings",
             "Microsoft.Azure.Batch.Certificate",
             "Microsoft.Azure.Batch.CertificateReference",
             "Microsoft.Azure.Batch.DeleteCertificateError",
+            "Microsoft.Azure.Batch.PoolUsageMetrics",
         };
 
         public static void Main(string[] args)

@@ -164,7 +164,7 @@ namespace Microsoft.Azure.Commands.Batch.Models
             }
 
             WriteVerbose(string.Format(Resources.CreatingJob, parameters.JobId));
-            job.Commit(parameters.AdditionalBehaviors);
+            job.Commit(WithoutAuthenticationTokenSettings(parameters.AdditionalBehaviors));
         }
 
         /// <summary>

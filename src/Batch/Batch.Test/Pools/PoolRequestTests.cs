@@ -809,7 +809,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
         [InlineData(ComputeNodeDeallocationOption.Requeue, "requeue")]
         [InlineData(ComputeNodeDeallocationOption.Terminate, "terminate")]
         [InlineData(ComputeNodeDeallocationOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeDeallocationOption.RetainedData, "retaineddata")]
         public void StartBatchPoolResizeSendsEachDeallocationOption(ComputeNodeDeallocationOption option, string sent)
         {
             service.Handler.On("POST /pools/pool1/resize", HttpStatusCode.Accepted);

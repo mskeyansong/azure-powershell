@@ -103,7 +103,7 @@ Specifies a deallocation option for the resizing operation that this cmdlet star
 Type: System.Nullable`1[Microsoft.Azure.Batch.Common.ComputeNodeDeallocationOption]
 Parameter Sets: (All)
 Aliases:
-Accepted values: Requeue, Terminate, TaskCompletion, RetainedData
+Accepted values: Requeue, Terminate, TaskCompletion
 
 Required: False
 Position: Named

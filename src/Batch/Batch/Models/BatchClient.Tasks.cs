@@ -137,11 +137,6 @@ namespace Microsoft.Azure.Commands.Batch.Models
             CloudTask task = new CloudTask(parameters.TaskId, parameters.CommandLine);
             task.DisplayName = parameters.DisplayName;
 
-            if (parameters.AuthenticationTokenSettings != null)
-            {
-                task.AuthenticationTokenSettings = parameters.AuthenticationTokenSettings.omObject;
-            }
-
             if (parameters.UserIdentity != null)
             {
                 task.UserIdentity = parameters.UserIdentity.omObject;
@@ -236,7 +231,7 @@ namespace Microsoft.Azure.Commands.Batch.Models
             JobOperations jobOperations = parameters.Context.BatchOMClient.JobOperations;
             string jobId = parameters.Job == null ? parameters.JobId : parameters.Job.Id;
 
-            jobOperations.AddTask(jobId, taskCollection, additionalBehaviors: parameters.AdditionalBehaviors);
+            jobOperations.AddTask(jobId, taskCollection, additionalBehaviors: WithoutAuthenticationTokenSettings(parameters.AdditionalBehaviors));
         }
 
         /// <summary>

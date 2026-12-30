@@ -297,6 +297,34 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
 
         [Fact]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void SetBatchJobScheduleSendsNoAuthenticationTokenSettings()
+        {
+            service.Handler
+                .On("GET /jobschedules/schedule1", HttpStatusCode.OK, FakeBatchService.Json(@"{
+                    'id': 'schedule1', 'schedule': { 'recurrenceInterval': 'P1D' },
+                    'jobSpecification': {
+                        'poolInfo': { 'poolId': 'pool1' },
+                        'jobManagerTask': { 'id': 'manager', 'commandLine': 'run.sh', 'authenticationTokenSettings': { 'access': [ 'job' ] } }
+                    }
+                }"))
+                .On("PUT /jobschedules/schedule1", HttpStatusCode.OK);
+            PSCloudJobSchedule schedule = GetSchedule("schedule1");
+
+            service.Run(new SetBatchJobScheduleCommand { JobSchedule = schedule });
+
+            Assert.Collection(service.Requests,
+                r => FakeBatchService.AssertSent(r, "GET", "/jobschedules/schedule1"),
+                r => FakeBatchService.AssertSent(r, "PUT", "/jobschedules/schedule1", body: @"{
+                    'schedule': { 'recurrenceInterval': 'P1D' },
+                    'jobSpecification': {
+                        'poolInfo': { 'poolId': 'pool1' },
+                        'jobManagerTask': { 'id': 'manager', 'commandLine': 'run.sh' }
+                    }
+                }"));
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
         public void SetBatchJobScheduleSendsTheChangedScheduleJobSpecificationAndMetadata()
         {
             service.Handler

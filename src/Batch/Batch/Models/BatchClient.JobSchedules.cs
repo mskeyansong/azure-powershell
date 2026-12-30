@@ -106,7 +106,7 @@ namespace Microsoft.Azure.Commands.Batch.Models
                 }
             }
             WriteVerbose(string.Format(Resources.CreatingJobSchedule, parameters.JobScheduleId));
-            jobSchedule.Commit(parameters.AdditionalBehaviors);
+            jobSchedule.Commit(WithoutAuthenticationTokenSettings(parameters.AdditionalBehaviors));
         }
 
         /// <summary>
@@ -125,7 +125,7 @@ namespace Microsoft.Azure.Commands.Batch.Models
             WriteVerbose(string.Format(Resources.UpdatingJobSchedule, jobSchedule.Id));
 
             Utils.Utils.BoundJobScheduleSyncCollections(jobSchedule);
-            jobSchedule.omObject.Commit(additionBehaviors);
+            jobSchedule.omObject.Commit(WithoutAuthenticationTokenSettings(additionBehaviors));
         }
 
         /// <summary>
