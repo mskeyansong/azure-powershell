@@ -67,7 +67,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
         /// </summary>
         internal static readonly ISet<string> ExactUrlProperties = new HashSet<string>(StringComparer.Ordinal)
         {
-            "registryServer", "httpUrl", "storageContainerUrl", "azureFileUrl",
+            "httpUrl", "storageContainerUrl", "azureFileUrl",
             // The container of an output file, or of a node's service logs.
             "containerUrl",
         };
@@ -96,8 +96,8 @@ namespace Microsoft.Azure.Commands.Batch.Track2.Workarounds
         };
 
         /// <summary>
-        /// The URL to give Azure.Compute.Batch for text the service must get exactly as typed, such as a registry
-        /// server: the request step puts the text back. To read such a URL, use Uri.OriginalString, which is the text
+        /// The URL to give Azure.Compute.Batch for text the service must get exactly as typed, such as a resource
+        /// file URL: the request step puts the text back. To read such a URL, use Uri.OriginalString, which is the text
         /// the service sent.
         /// </summary>
         internal static Uri ToExactUrl(string text)

@@ -253,7 +253,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2
         {
             return registry == null
                 ? null
-                : new PSContainerRegistry(registry.Username, registry.Password, ToUrl(registry.RegistryServerUri), ToPS(registry.IdentityReference));
+                : new PSContainerRegistry(registry.Username, registry.Password, registry.RegistryServer, ToPS(registry.IdentityReference));
         }
 
         internal static PSComputeNodeIdentityReference ToPS(T2.BatchNodeIdentityReference identity)
@@ -370,7 +370,6 @@ namespace Microsoft.Azure.Commands.Batch.Track2
             return track2;
         }
 
-        /// <summary>The registry server goes as typed (<see cref="Track2Workarounds.ToExactUrl"/>), as with Track 1.</summary>
         internal static T2.ContainerRegistryReference ToTrack2(PSContainerRegistry registry)
         {
             if (registry == null)
@@ -382,7 +381,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2
             {
                 IdentityReference = ToTrack2(registry.IdentityReference),
                 Password = registry.Password,
-                RegistryServerUri = Track2Workarounds.ToExactUrl(registry.RegistryServer),
+                RegistryServer = registry.RegistryServer,
                 Username = registry.UserName,
             };
         }
