@@ -1,0 +1,51 @@
+name: Batch offline day
+'on':
+  push:
+    branches: ['ci/azure-day-rehearsal']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: batch-offline-day-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    if: github.repository == 'mskeyansong/azure-powershell' && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+          check-latest: false
+          skip-lts-prepass: true
+      - name: Fetch verified packages and test projects
+        shell: pwsh
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (Test-Path 'C:\day') { throw 'Expected a fresh machine.' }
+          $null = New-Item -ItemType Directory 'C:\day\results'
+          .\scripts\fetch.ps1 -To C:\day
+      - name: Prepare, exercise both Windows shells and compare on loopback
+        shell: pwsh
+        timeout-minutes: 24
+        run: |
+          Set-TimeZone -Id 'Pacific Standard Time'
+          .\runner.ps1
+      - name: Offline results, including partial failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-day-${{ github.run_attempt }}
+          path: |
+            C:\day\results\*.txt
+            C:\day\results\*.json
+            C:\day\results\*.partial
+            C:\day\results\*.md
+          if-no-files-found: warn
+          retention-days: 7
