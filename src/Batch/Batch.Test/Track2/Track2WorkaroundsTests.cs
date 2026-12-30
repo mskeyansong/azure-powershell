@@ -12,6 +12,8 @@
 // limitations under the License.
 // ----------------------------------------------------------------------------------
 
+using Microsoft.Azure.Commands.Batch.Models;
+using Microsoft.Azure.Commands.Batch.Track2;
 using Microsoft.Azure.Commands.Batch.Track2.Workarounds;
 using Microsoft.WindowsAzure.Commands.ScenarioTest;
 using Newtonsoft.Json.Linq;
@@ -88,13 +90,16 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("myregistry.azurecr.io")]
         [InlineData("https://myregistry.azurecr.io")]
+        [InlineData("https://myregistry.azurecr.io/")]
         [InlineData("myregistry.azurecr.io:5000")]
         [InlineData("docker.io")]
         public void RegistryServerIsSentAsTyped(string registryServer)
         {
             RecordingHandler handler = new RecordingHandler().On("POST /pools", HttpStatusCode.Created);
+            T2.BatchContainerConfiguration containers = new T2.BatchContainerConfiguration(T2.ContainerType.DockerCompatible);
+            containers.ContainerRegistries.Add(Track2ModelMapper.ToTrack2(new PSContainerRegistry("user", registryServer: registryServer)));
 
-            NewContext(handler).Track2Client.CreatePool(PoolWithRegistry(Track2Workarounds.ToExactUrl(registryServer)));
+            NewContext(handler).Track2Client.CreatePool(NewPool(vm => vm.ContainerConfiguration = containers));
 
             Assert.Equal(registryServer, (string)SentPool(handler).SelectToken(RegistryServerPath));
         }
@@ -103,6 +108,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("myregistry.azurecr.io")]
         [InlineData("https://myregistry.azurecr.io")]
+        [InlineData("https://myregistry.azurecr.io/")]
+        [InlineData("myregistry.azurecr.io:5000")]
+        [InlineData("docker.io")]
+        [InlineData("http://")]
         public void RegistryServerIsReadAsSent(string registryServer)
         {
             string pool = PoolJson("\"containerConfiguration\":{\"type\":\"dockerCompatible\",\"containerRegistries\":[{\"registryServer\":\"" + registryServer + "\",\"username\":\"user\"}]}");
@@ -111,7 +120,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
 
             T2.ContainerRegistryReference registry = context.Track2Client.GetPool("pool1").Value.VirtualMachineConfiguration.ContainerConfiguration.ContainerRegistries.Single();
 
-            Assert.Equal(registryServer, registry.RegistryServerUri.OriginalString);
+            Assert.Equal(registryServer, Track2ModelMapper.ToPS(registry).RegistryServer);
             Assert.Equal(registryServer, context.BatchOMClient.PoolOperations.GetPool("pool1").VirtualMachineConfiguration.ContainerConfiguration.ContainerRegistries.Single().RegistryServer);
         }
 
@@ -311,7 +320,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
         {
             // Review on #30433: text elsewhere (metadata, environment settings, other URLs) is sent as it is, even if it
             // looks like a marker; a marked setting that isn't JSON is sent as it is too.
-            string standIn = Track2Workarounds.ToExactUrl("myregistry.azurecr.io").AbsoluteUri;
+            string standIn = Track2Workarounds.ToExactUrl("https://example.com").AbsoluteUri;
             string request = "{\"metadata\":[{\"name\":\"a\",\"value\":\"" + Track2Workarounds.JsonSettingPrefix + "false\"}],"
                 + "\"startTask\":{\"commandLine\":\"cmd\",\"environmentSettings\":[{\"name\":\"b\",\"value\":\"" + standIn + "\"}]},"
                 + "\"virtualMachineConfiguration\":{\"extensions\":[{\"settings\":{\"c\":\"" + Track2Workarounds.JsonSettingPrefix + "not json\"}}]}}";
@@ -319,8 +328,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
             Assert.Null(Track2Workarounds.FixRequest(Encoding.UTF8.GetBytes(request)));
 
             string decoded = Encoding.UTF8.GetString(Track2Workarounds.FixRequest(Encoding.UTF8.GetBytes(
-                "{\"registry\":{\"registryServer\":\"" + standIn + "\"},\"other\":\"" + standIn + "\"}")));
-            Assert.Equal("{\"registry\":{\"registryServer\":\"myregistry.azurecr.io\"},\"other\":\"" + standIn + "\"}", decoded);
+                "{\"file\":{\"httpUrl\":\"" + standIn + "\"},\"registryServer\":\"" + standIn + "\"}")));
+            Assert.Equal("{\"file\":{\"httpUrl\":\"https://example.com\"},\"registryServer\":\"" + standIn + "\"}", decoded);
         }
 
         private static string Route(string kind)
@@ -410,13 +419,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
         {
             return "{\"id\":\"pool1\",\"vmSize\":\"standard_d2s_v3\",\"virtualMachineConfiguration\":{\"imageReference\":{\"publisher\":\"canonical\","
                 + "\"offer\":\"ubuntu\",\"sku\":\"22_04-lts\"},\"nodeAgentSKUId\":\"batch.node.ubuntu 22.04\"," + virtualMachineConfigurationParts + "}}";
-        }
-
-        private static T2.BatchPoolCreateOptions PoolWithRegistry(Uri registryServer)
-        {
-            T2.BatchContainerConfiguration containers = new T2.BatchContainerConfiguration(T2.ContainerType.DockerCompatible);
-            containers.ContainerRegistries.Add(new T2.ContainerRegistryReference { RegistryServerUri = registryServer, Username = "user" });
-            return NewPool(vm => vm.ContainerConfiguration = containers);
         }
 
         private static T2.BatchPoolCreateOptions NewPool(Action<T2.VirtualMachineConfiguration> configure)
