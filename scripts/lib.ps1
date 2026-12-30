@@ -20,7 +20,12 @@ function Save-Text([string]$File, [string]$Text, [switch]$Append) {
     if ($Append) { [IO.File]::AppendAllText($File, "$Text`n") } else { [IO.File]::WriteAllText($File, $Text) }
 }
 
-function Get-Token { $fakeToken }
+function Get-Token {
+    $t = ConvertTo-SecureString $fakeToken -AsPlainText -Force
+    if ($t -is [securestring]) { $t = (New-Object Net.NetworkCredential '', $t).Password }
+    if (-not $Secrets.Contains($t)) { $Secrets.Add($t) }
+    $t
+}
 
 # Batch without Az.Batch, always with the Entra sign-in: to prepare things, to wait, and to see what a command really changed.
 # $Endpoint comes from the script that uses this file. A busy service or a lost connection gets three tries.

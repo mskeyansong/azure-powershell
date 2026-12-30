@@ -30,6 +30,7 @@ jobs:
         run: |
           if (Test-Path 'C:\day') { throw 'Expected a fresh machine.' }
           $null = New-Item -ItemType Directory 'C:\day\results'
+          Set-Content 'C:\day\results\stage.txt' 'Fetching verified inputs.'
           .\scripts\fetch.ps1 -To C:\day
       - name: Prepare, exercise both Windows shells and compare on loopback
         shell: pwsh

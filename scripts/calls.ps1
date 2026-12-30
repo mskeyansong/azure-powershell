@@ -47,7 +47,18 @@ function Call([string]$Name, [string]$Expect, [scriptblock]$Do) {
     $DebugPreference = 'Continue'; $VerbosePreference = 'Continue'; $ErrorActionPreference = 'Continue'
     if ($OneTry) { Stop-Retries }
     $all = New-Object Collections.ArrayList
-    try { & $Do *>&1 | ForEach-Object { $null = $all.Add($_) } } catch { $null = $all.Add($_) }
+    # With Entra the release can drop the first collection POST from its debug stream.
+    # Listen to Microsoft.Rest directly for that call. No client ID override, no extra requests.
+    $trace = $null
+    if ($Name -eq '250 tasks at once' -and $Module -like '*\released' -and $Auth -eq 'entra') {
+        $queue = [Collections.Concurrent.ConcurrentQueue[string]]::new()
+        $trace = [Microsoft.Azure.Commands.ResourceManager.Common.ServiceClientTracingInterceptor]::new($queue, $null, $null)
+        [Microsoft.Rest.ServiceClientTracing]::AddTracingInterceptor($trace)
+    }
+    try { & $Do *>&1 | ForEach-Object { if (-not $trace -or $_ -isnot [Management.Automation.DebugRecord]) { $null = $all.Add($_) } } }
+    catch { $null = $all.Add($_) }
+    finally { if ($trace) { $null = [Microsoft.Rest.ServiceClientTracing]::RemoveTracingInterceptor($trace) } }
+    if ($trace) { foreach ($line in $queue) { $null = $all.Add([Management.Automation.DebugRecord]::new($line)) } }
     $sent = New-Object Collections.ArrayList; $objects = New-Object Collections.ArrayList; $errors = @(); $ids = @(); $texts = @(); $reply = ''; $answered = @{}
     foreach ($x in $all) {
         if ($x -is [Management.Automation.DebugRecord]) {

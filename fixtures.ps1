@@ -40,6 +40,7 @@ function Respond {
         if ($path -match '/tasks/t1/') { Reply 409 -Code TaskFilesUnavailable }
         elseif ($path -like '*/none.txt' -or $route -like 'GET */b.txt') { Reply 404 -Code FileNotFound }
         elseif ($method -in 'HEAD','DELETE') { Reply 200 }
+        elseif ($path -like '*/big.sha.txt') { Reply 200 ([Text.Encoding]::ASCII.GetBytes("$($env:FILE_HASH.ToLowerInvariant())  big.bin`n")) }
         elseif ($path -like '*/big.bin') { Reply 200 $big }
         elseif ($request.Headers['ocp-range'] -eq 'bytes=1-3') { Reply 200 ([Text.Encoding]::ASCII.GetBytes('ell')) }
         else { Reply 200 ([Text.Encoding]::ASCII.GetBytes("hello`n")) }
@@ -54,12 +55,15 @@ function Respond {
         Reply 200 @{ value = @(@{ poolId = $id; dedicated = @{ idle = $n; total = $n }; lowPriority = @{ total = 0 } }) }; return
     }
     if ($route -eq 'GET /jobs/many/tasks') {
-        $page = if ($request.Query['$skiptoken']) { 1001..1100 } else { 1..1000 }
-        $data = @{ value = @(foreach ($i in $page) { @{ id = "t$i" } }) }
-        if ($page[0] -eq 1) { $data['odata.nextLink'] = "https://127.0.0.1:$port$path`?`$skiptoken=page2&api-version=2024-07-01.20.0" }
+        $page = if ($request.Query['$skiptoken']) { 1000..1099 } else { 0..999 }
+        $data = @{ value = $items['many'][$page] }
+        if ($page[0] -eq 0) { $data['odata.nextLink'] = "https://127.0.0.1:$port$path`?`$skiptoken=page2&api-version=2024-07-01.20.0" }
         Reply 200 $data; return
     }
-    if ($route -like 'POST */addtaskcollection') { Reply 200 @{ value = @(foreach ($t in $body.value) { @{ taskId = $t.id; status = 'success' } }) }; return }
+    if ($route -like 'POST */addtaskcollection') {
+        if ($path -eq '/jobs/many/addtaskcollection') { $items['many'] += @(foreach ($t in $body.value) { @{ id = $t.id } }) }
+        Reply 200 @{ value = @(foreach ($t in $body.value) { @{ taskId = $t.id; status = 'success' } }) }; return
+    }
     if ($route -like 'GET */taskcounts') { Reply 200 ($cases['Get-AzBatchTaskCount'] -replace '"active":\d+', '"active":252'); return }
     if ($route -eq 'GET /jobs/shared/tasks/main') { Reply 200 @{ id = 'main'; commandLine = '/bin/true'; executionInfo = @{ exitCode = 0 } }; return }
     if ($path -like '*/subtasksinfo') { if ($path -like '/jobs/shared/*') { Reply 200 $cases['Get-AzBatchSubtask'] } else { Reply 200 @{ value = @() } }; return }

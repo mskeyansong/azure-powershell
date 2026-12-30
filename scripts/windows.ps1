@@ -28,15 +28,27 @@ function Start-Windows([string]$Part, [string]$Account, [string[]]$More = @()) {
 # The launcher above is from the day script. Don't stop at the live gate: diagnose both parts even on failure.
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\lib.ps1"
+. "$PSScriptRoot\cases.ps1"
+$Endpoint = "https://127.0.0.1:$([int]$env:TOKEN_PORT)"
 $root = 'C:\day'; $out = "$root\results"; $group = 'offline'; $live = @('first31', 'all50')
 $Until = (Get-Date).AddMinutes(16); $later = (Get-Date).ToUniversalTime().Date.AddDays(7).ToString('yyyy-MM-ddTHH:mm:ssZ')
-$env:DAY_LOGS = 'https://example.invalid/logs'
+$env:DAY_LOGS = 'https://example.invalid/logs?sig=synthetic-placeholder'
 Copy-Item "$root\prepared.json" "$out\states.json"
 try {
+        $null = Rest POST '/jobs' $Today @{ id = 'many'; poolInfo = @{ poolId = 'none' } }
+        foreach ($i in 0..10) {
+            $added = Rest POST '/jobs/many/addtaskcollection' $Today @{ value = @(1..100 | ForEach-Object { @{ id = "t$($i * 100 + $_)"; commandLine = '/bin/true' } }) }
+            # HTTP 200 can include per-task failures; that is a setup failure, not a paging difference.
+            if (@($added.value).Count -ne 100 -or ($added.value | Where-Object status -ne 'success')) { throw "Incomplete setup for paging: task collection $($i + 1) of 11" }
+        }
+
     Start-Windows zero madeupbatch
     $gate = & "$PSScriptRoot\compare.ps1" -Folder $out
     Copy-Item "$out\report.md" "$out\zero.md"
-    Start-Windows nodes madeupbatch @('-Pool', 'shared_1', '-Shared', 'nodeA', '-Second', 'nodeB', '-Dir', 'workitems/shared', '-Sha', $env:FILE_HASH)
+    $dir = 'workitems/shared'
+            $sha = [regex]::Match("$(Rest GET '/jobs/shared/tasks/main/files/wd%2Fbig.sha.txt' $Today)", '^[0-9a-f]{64}').Value; if (-not $sha -or -not $dir) { throw 'No hash or folder of the shared task' }
+
+    Start-Windows nodes madeupbatch @('-Pool', 'shared_1', '-Shared', 'nodeA', '-Second', 'nodeB', '-Dir', $dir, '-Sha', $sha)
     $null = & "$PSScriptRoot\compare.ps1" -Folder $out
     $report = Get-Content "$out\report.md"
     $report | Select-String 'signatures accepted|^-\s+\*\*(zero|nodes)-' | Select-Object -First 24 | ForEach-Object { Write-Host $_.Line }
