@@ -1,0 +1,117 @@
+name: Check Batch changes with CredScan
+'on':
+  push:
+    branches: ['ci/sdk111-scan']
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.label }}
+    if: github.repository == 'mskeyansong/azure-powershell' && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - { label: feb-move, base: 32a600eee8deddb12388542020439e1ea02fe95c, head: 8474b435da1dcd1926d204321a5aa4e9ca1182e4, files: 10 }
+          - { label: feb-pr7, base: 32a600eee8deddb12388542020439e1ea02fe95c, head: 39875aa3ea4faad8a8b77daa6fa73024b00c95c2, files: 33 }
+          - { label: control, base: 17421d17749f1ed7c9fff1c69d94e805ecfc7f04, head: 42b7528bb907a60f235eedc6a2212884d8b20106, files: 16 }
+    env:
+      BASE: ${{ matrix.base }}
+      LABEL: ${{ matrix.label }}
+    steps:
+      - name: Check out the source commit, not the workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.head }}
+          persist-credentials: false
+          sparse-checkout: |
+            src/Batch
+            tools/BuildScripts
+            tools/SecurityTools
+      - name: Copy the files changed from main as in security-tools
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne '${{ matrix.head }}') { throw 'Wrong source' }
+          git fetch --depth=1 --filter=blob:none --no-tags origin "+${env:BASE}:refs/heads/origin/base"
+          Import-Module .\tools\BuildScripts\FilesChangedScript.psm1
+          $list = New-Item -ItemType File -Path .\artifacts\FilesChanged.txt -Force
+          Get-FilesChangedFromPR -RepoRoot $PWD.Path -TargetBranch $env:BASE | Out-File $list
+          if ((git rev-parse origin/base) -ne $env:BASE) { throw 'Wrong base' }
+          $paths = @(Get-Content $list)
+          if ($paths.Count -ne ${{ matrix.files }}) { throw "Unexpected file count: $($paths.Count)" }
+          .\tools\PrepareForSecurityCheck.ps1 | Out-Null
+          foreach ($path in $paths) {
+            if ((Get-FileHash $path).Hash -ne (Get-FileHash ".\SecurityTmp\$path").Hash) { throw "Copy failed: $path" }
+          }
+          if ($env:LABEL -eq 'control') {
+            $bytes = [byte[]]::new(64)
+            [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+            $dummy = [Convert]::ToBase64String($bytes)
+            Write-Host "::add-mask::$dummy"
+            "DefaultEndpointsProtocol=https;AccountName=exampleonly;AccountKey=$dummy;EndpointSuffix=core.windows.net" |
+              Set-Content .\SecurityTmp\control.config
+          }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '6.0.x'
+          skip-lts-prepass: true
+      - name: Run external CredScan
+        shell: powershell
+        continue-on-error: ${{ matrix.label == 'control' }}
+        env:
+          AGENT_TEMPDIRECTORY: ${{ runner.temp }}
+          GDN_CREDSCAN_OUTPUTTYPE: sarif
+          Scan_Folder: SecurityTmp
+          GDN_CREDSCAN_SUPPRESSIONSPATH: tools/SecurityTools/CredScanSuppressions.json
+          GDN_CREDSCAN_SUPPRESSASERROR: 'False'
+        run: |
+          $packageName = 'Microsoft.Security.DevOps.Cli'
+          $packageVersion = '0.215.1'
+          nuget.exe install $packageName -Version $packageVersion -Source 'https://api.nuget.org/v3/index.json' -NonInteractive -OutputDirectory $env:AGENT_TEMPDIRECTORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $toolsPath = Join-Path $env:AGENT_TEMPDIRECTORY "$packageName.$packageVersion/tools"
+          $env:Path = "$toolsPath;$env:Path"
+          $env:GDN_CREDSCAN_TARGETDIRECTORY = (Resolve-Path $env:Scan_Folder).Path
+          guardian init -f
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          guardian run -t CredScan
+          $code = $LASTEXITCODE
+          Set-Content .\artifacts\exit.txt $code
+          exit $code
+      - name: Report rule, file and line
+        if: always()
+        shell: pwsh
+        run: |
+          $report = '.\.gdn\.r\credscan\001\credscan-matches.sarif'
+          Copy-Item $report .\artifacts
+          $sarif = Get-Content -Raw $report | ConvertFrom-Json -AsHashtable
+          if (!($sarif.runs.tool.driver.name -contains 'CredentialScanner')) { throw 'Missing CredScan run' }
+          $hits = foreach ($run in $sarif.runs) {
+            Write-Host "Scanner: $($run.tool.driver.name) $($run.tool.driver.version)"
+            foreach ($hit in $run.results) {
+              $pos = $hit.locations[0].physicalLocation
+              $file = $pos.artifactLocation.uri -replace '^.*?/SecurityTmp/', ''
+              "$($hit.ruleId) ${file}:$($pos.region.startLine)"
+            }
+          }
+          $hits = @($hits | Where-Object { $_ })
+          $code = Get-Content .\artifacts\exit.txt
+          $summary = @("$env:LABEL ${{ matrix.head }}: ${{ matrix.files }} changed files; guardian exit $code; $($hits.Count) findings") + $hits
+          $summary | Set-Content .\artifacts\summary.txt
+          $summary | ForEach-Object { Write-Host $_; "    $_" >> $env:GITHUB_STEP_SUMMARY }
+          if ($env:LABEL -eq 'control') {
+            if ($code -ne '1' -or $hits -notcontains 'CSCAN-AZURE0070 control.config:1') { throw 'Synthetic control not detected' }
+          } elseif ($hits.Count) { throw 'CredScan reported findings' }
+      - name: Save the file list and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.label }}-${{ github.run_attempt }}
+          path: artifacts/
+          retention-days: 14
+          if-no-files-found: error
