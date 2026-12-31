@@ -767,15 +767,25 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             Assert.Null(CreatedClients.Track2(service.Context));
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void RemoveBatchJobScheduleSendsTheDelete()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveBatchJobScheduleSendsTheDelete(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("DELETE /jobschedules/schedule1", HttpStatusCode.Accepted);
 
-            service.Run(new RemoveBatchJobScheduleCommand { Id = "schedule1", Force = true });
+            Assert.Empty(service.Run(new RemoveBatchJobScheduleCommand { Id = "schedule1", Force = true }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", "/jobschedules/schedule1");
+            service.AssertOnlyRequest("DELETE", "/jobschedules/schedule1");
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void RemoveBatchJobScheduleSendsNothingWithoutAYes()
+        {
+            FakeBatchService.AssertSendsNothingWithoutAYes(testOutput, force => new RemoveBatchJobScheduleCommand { Id = "schedule1", Force = force });
         }
 
         [Fact]
@@ -785,6 +795,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             FakeBatchService.AssertSameError(testOutput, () => new EnableBatchJobScheduleCommand { Id = "schedule1" });
             FakeBatchService.AssertSameError(testOutput, () => new DisableBatchJobScheduleCommand { Id = "schedule1" });
             FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobScheduleCommand { Id = "schedule1" });
+            FakeBatchService.AssertSameError(testOutput, () => new RemoveBatchJobScheduleCommand { Id = "schedule1", Force = true });
         }
 
         [Theory]

@@ -171,5 +171,16 @@ namespace Microsoft.Azure.Commands.Batch.Models
             PoolOperations poolOperations = parameters.Context.BatchOMClient.PoolOperations;
             poolOperations.DeleteComputeNodeUser(parameters.PoolId, parameters.ComputeNodeId, parameters.ComputeNodeUserName, parameters.AdditionalBehaviors);
         }
+
+        /// <summary>
+        /// Does the same as <see cref="DeleteComputeNodeUser"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet.
+        /// </summary>
+        /// <param name="parameters">The parameters indicating which compute node user to delete.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void DeleteComputeNodeUserThroughTrack2(ComputeNodeUserOperationParameters parameters, CancellationToken stopToken)
+        {
+            T2.BatchClient client = parameters.Context.Track2Client;
+            Track2Errors.Call(() => client.DeleteNodeUser(parameters.PoolId, parameters.ComputeNodeId, parameters.ComputeNodeUserName, cancellationToken: stopToken));
+        }
     }
 }

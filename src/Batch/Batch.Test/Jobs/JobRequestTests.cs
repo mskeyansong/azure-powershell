@@ -962,15 +962,25 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
                 r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/disable", body: "{ 'disableTasks': 'wait' }", apiVersion: FakeBatchService.Track2ApiVersion));
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void RemoveBatchJobSendsTheDelete()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveBatchJobSendsTheDelete(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("DELETE /jobs/job1", HttpStatusCode.Accepted);
 
-            service.Run(new RemoveBatchJobCommand { Id = "job1", Force = true });
+            Assert.Empty(service.Run(new RemoveBatchJobCommand { Id = "job1", Force = true }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", "/jobs/job1");
+            service.AssertOnlyRequest("DELETE", "/jobs/job1");
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void RemoveBatchJobSendsNothingWithoutAYes()
+        {
+            FakeBatchService.AssertSendsNothingWithoutAYes(testOutput, force => new RemoveBatchJobCommand { Id = "job1", Force = force });
         }
 
         [Fact]
@@ -981,6 +991,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
             FakeBatchService.AssertSameError(testOutput, () => new DisableBatchJobCommand { Id = "job1", DisableJobOption = DisableJobOption.Wait });
             FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobCommand { Id = "job1", TerminateReason = "Stopped" });
             FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobCommand { Id = "job1" });
+            FakeBatchService.AssertSameError(testOutput, () => new RemoveBatchJobCommand { Id = "job1", Force = true });
         }
 
         private const string StatusPath = "/jobs/job1/jobpreparationandreleasetaskstatus";

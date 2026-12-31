@@ -236,15 +236,18 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodeUsers
             service.AssertOnlyRequest("PUT", "/pools/pool1/nodes/node1/users/user1", body: "{}");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void RemoveBatchComputeNodeUserSendsTheDelete()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveBatchComputeNodeUserSendsTheDelete(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("DELETE /pools/pool1/nodes/node1/users/user1", HttpStatusCode.OK);
 
-            service.Run(new RemoveBatchComputeNodeUserCommand { PoolId = "pool1", ComputeNodeId = "node1", Name = "user1" });
+            Assert.Empty(service.Run(new RemoveBatchComputeNodeUserCommand { PoolId = "pool1", ComputeNodeId = "node1", Name = "user1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", "/pools/pool1/nodes/node1/users/user1");
+            service.AssertOnlyRequest("DELETE", "/pools/pool1/nodes/node1/users/user1");
         }
     }
 }

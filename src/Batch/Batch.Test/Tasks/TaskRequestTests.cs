@@ -1163,17 +1163,20 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void RemoveBatchTaskSendsTheDelete(bool readFromTheService)
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void RemoveBatchTaskSendsTheDelete(bool readFromTheService, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler
                 .On("GET /jobs/job1/tasks/task1", HttpStatusCode.OK, TaskFromTheService())
                 .On("DELETE /jobs/job1/tasks/task1", HttpStatusCode.OK);
 
-            service.Run(readFromTheService
+            Assert.Empty(service.Run(readFromTheService
                 ? new RemoveBatchTaskCommand { InputObject = GetTask(), Force = true }
-                : new RemoveBatchTaskCommand { JobId = "job1", Id = "task1", Force = true });
+                : new RemoveBatchTaskCommand { JobId = "job1", Id = "task1", Force = true }));
 
             AssertSentAfterReading(readFromTheService, "DELETE", "/jobs/job1/tasks/task1");
         }
@@ -1182,9 +1185,20 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Enable-AzBatchTask", HttpStatusCode.NoContent)]
         [InlineData("Stop-AzBatchTask", HttpStatusCode.NoContent)]
+        [InlineData("Remove-AzBatchTask", HttpStatusCode.NotFound)]
         public void ATaskActionTriesAgainAfterALostAnswer(string name, HttpStatusCode answer)
         {
-            FakeBatchService.AssertSameRetry(testOutput, () => NewCmdlet(name), answer);
+            string json = answer == HttpStatusCode.NotFound
+                ? FakeBatchService.Json("{ 'code': 'TaskNotFound', 'message': { 'lang': 'en-US', 'value': 'The specified task does not exist.' } }")
+                : null;
+            FakeBatchService.AssertSameRetry(testOutput, () => NewCmdlet(name), answer, json);
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void RemoveBatchTaskSendsNothingWithoutAYes()
+        {
+            FakeBatchService.AssertSendsNothingWithoutAYes(testOutput, force => new RemoveBatchTaskCommand { JobId = "job1", Id = "task1", Force = force });
         }
 
         [Theory]
@@ -1531,6 +1545,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [InlineData("Enable-AzBatchTask", "POST", "/reactivate", HttpStatusCode.NoContent, true)]
         [InlineData("Stop-AzBatchTask", "POST", "/terminate", HttpStatusCode.NoContent, false)]
         [InlineData("Stop-AzBatchTask", "POST", "/terminate", HttpStatusCode.NoContent, true)]
+        [InlineData("Remove-AzBatchTask", "DELETE", "", HttpStatusCode.OK, false)]
+        [InlineData("Remove-AzBatchTask", "DELETE", "", HttpStatusCode.OK, true)]
         [InlineData("Set-AzBatchTask", "PUT", "", HttpStatusCode.OK, false)]
         [InlineData("Set-AzBatchTask", "PUT", "", HttpStatusCode.OK, true)]
         public void ATaskStaysOnItsSdkAndInItsAccount(string name, string method, string path, HttpStatusCode answer, bool readThroughTrack2)
@@ -1558,6 +1574,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [InlineData("Get-AzBatchSubtask")]
         [InlineData("Enable-AzBatchTask")]
         [InlineData("Stop-AzBatchTask")]
+        [InlineData("Remove-AzBatchTask")]
         [InlineData("Set-AzBatchTask")]
         public void NothingIsSentForATaskReadBeforeAKeySwitch(string name)
         {
@@ -1575,6 +1592,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [InlineData("Get-AzBatchSubtask")]
         [InlineData("Enable-AzBatchTask")]
         [InlineData("Stop-AzBatchTask")]
+        [InlineData("Remove-AzBatchTask")]
         [InlineData("New-AzBatchTask")]
         [InlineData("Get-AzBatchTask")]
         [InlineData("Get-AzBatchTask -Id")]
@@ -1597,6 +1615,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 case "Get-AzBatchSubtask": return new GetBatchSubtaskCommand { JobId = jobId, TaskId = taskId, Task = task };
                 case "Enable-AzBatchTask": return new EnableBatchTaskCommand { JobId = jobId, Id = taskId, Task = task };
                 case "Stop-AzBatchTask": return new StopBatchTaskCommand { JobId = jobId, Id = taskId, Task = task };
+                case "Remove-AzBatchTask": return new RemoveBatchTaskCommand { JobId = jobId, Id = taskId, InputObject = task, Force = true };
                 case "Set-AzBatchTask": return new SetBatchTaskCommand { Task = task };
                 case "Get-AzBatchTask": return new GetBatchTaskCommand { JobId = jobId, Filter = "state eq 'active'" };
                 case "Get-AzBatchTask -Id": return new GetBatchTaskCommand { JobId = jobId, Id = taskId };

@@ -284,6 +284,12 @@ namespace Microsoft.Azure.Commands.Batch.Models
             Track2Errors.Call(() => client.TerminateJobSchedule(WaitUntil.Started, jobScheduleId, cancellationToken: stopToken));
         }
 
+        internal void DeleteJobScheduleThroughTrack2(BatchAccountContext context, string jobScheduleId, CancellationToken stopToken)
+        {
+            T2.BatchClient client = JobScheduleActionClient(context, jobScheduleId, null);
+            Track2Errors.Call(() => client.DeleteJobSchedule(WaitUntil.Started, jobScheduleId, cancellationToken: stopToken));
+        }
+
         private T2.BatchClient JobScheduleActionClient(BatchAccountContext context, string jobScheduleId, string verboseMessage)
         {
             if (string.IsNullOrWhiteSpace(jobScheduleId))
