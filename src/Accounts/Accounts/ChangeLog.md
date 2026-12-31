@@ -19,6 +19,7 @@
 -->
 
 ## Upcoming Release
+* Upgraded `Azure.Core` from 1.64.0 to 1.65.1 and updated shared dependencies, including `System.ClientModel` to 1.17.1, `Microsoft.Identity.Client` to 4.92.0 and `System.Text.Json` to 10.0.16.
 * Fixed `Clear-AzContext` and other token cache operations ignoring `DisableInstanceDiscovery` for private clouds.
 * Upgraded common library to `1.3.115-preview`.
 
