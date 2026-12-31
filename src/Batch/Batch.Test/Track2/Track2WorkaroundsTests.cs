@@ -55,9 +55,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
 
             Assert.Equal(Expected(kind), Read(NewContext(handler).Track2Client, kind));
 
-            // The service sends numbers, which Azure.Compute.Batch 1.0.0 can't read. When this starts to pass for
-            // numbers too, a newer SDK fixed it and the workaround can go.
-            if (asText)
+            // The service sends numbers, which Azure.Compute.Batch 1.1.1 only reads for a pool. When this starts to pass for
+            // the other numbers too, a newer SDK fixed it and the workaround can go.
+            if (asText || kind == "pool")
             {
                 Assert.Equal(Expected(kind), Read(ClientWithoutWorkarounds(handler), kind));
             }
@@ -97,19 +97,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.Track2
             NewContext(handler).Track2Client.CreatePool(PoolWithRegistry(Track2Workarounds.ToExactUrl(registryServer)));
 
             Assert.Equal(registryServer, (string)SentPool(handler).SelectToken(RegistryServerPath));
-        }
-
-        [Fact]
-        [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void WithoutTheWorkaroundTheRegistryServerFailsOrChanges()
-        {
-            RecordingHandler handler = new RecordingHandler().On("POST /pools", HttpStatusCode.Created);
-            T2.BatchClient client = ClientWithoutWorkarounds(handler);
-
-            // When these stop failing or changing the text, a newer SDK fixed it and the workaround can go.
-            Assert.Throws<InvalidOperationException>(() => client.CreatePool(PoolWithRegistry(new Uri("myregistry.azurecr.io", UriKind.RelativeOrAbsolute))));
-            client.CreatePool(PoolWithRegistry(new Uri("https://myregistry.azurecr.io")));
-            Assert.Equal("https://myregistry.azurecr.io/", (string)SentPool(handler).SelectToken(RegistryServerPath));
         }
 
         [Theory]
