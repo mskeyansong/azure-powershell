@@ -47,7 +47,17 @@ namespace Microsoft.Azure.Commands.Batch
             ConfirmAction(
                 Resources.RemoveComputeNodeUser,
                 this.Name,
-                () => BatchClient.DeleteComputeNodeUser(parameters));
+                () =>
+                {
+                    if (this.UseTrack2())
+                    {
+                        BatchClient.DeleteComputeNodeUserThroughTrack2(parameters, this.StopToken);
+                    }
+                    else
+                    {
+                        BatchClient.DeleteComputeNodeUser(parameters);
+                    }
+                });
         }
     }
 }

@@ -187,6 +187,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData("Remove-AzBatchComputeNodeUser", nameof(ICommandRuntime.ShouldProcess), "user1", false)]
+        [InlineData("Remove-AzBatchComputeNodeUser", nameof(ICommandRuntime.ShouldProcess), "user1", true)]
         [InlineData("Remove-AzBatchComputeNode", nameof(ICommandRuntime.ShouldContinue), "node1", false)]
         [InlineData("Remove-AzBatchComputeNode", nameof(ICommandRuntime.ShouldContinue), "node1", true)]
         [InlineData("Remove-AzBatchComputeNode -Force", nameof(ICommandRuntime.ShouldProcess), "node1", false)]
@@ -812,6 +814,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [InlineData("Get-AzBatchComputeNodeExtension -Name")]
         [InlineData("New-AzBatchComputeNodeUser")]
         [InlineData("Set-AzBatchComputeNodeUser")]
+        [InlineData("Remove-AzBatchComputeNodeUser")]
         [InlineData("Enable-AzBatchComputeNodeScheduling")]
         [InlineData("Disable-AzBatchComputeNodeScheduling")]
         [InlineData("Restart-AzBatchComputeNode")]
@@ -826,6 +829,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("New-AzBatchComputeNodeUser", HttpStatusCode.Created, null)]
         [InlineData("Set-AzBatchComputeNodeUser", HttpStatusCode.OK, null)]
+        [InlineData("Remove-AzBatchComputeNodeUser", HttpStatusCode.OK, null)]
         [InlineData("Enable-AzBatchComputeNodeScheduling", HttpStatusCode.OK, null)]
         [InlineData("Disable-AzBatchComputeNodeScheduling", HttpStatusCode.OK, null)]
         [InlineData("Restart-AzBatchComputeNode", HttpStatusCode.Accepted, null)]
@@ -881,6 +885,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
                         Password = "not-a-real-password".ConvertToSecureString(),
                         ExpiryTime = time,
                     };
+                case "Remove-AzBatchComputeNodeUser":
+                    return new RemoveBatchComputeNodeUserCommand { PoolId = poolId, ComputeNodeId = nodeId, Name = "user1" };
                 case "Enable-AzBatchComputeNodeScheduling":
                     return new EnableBatchComputeNodeSchedulingCommand { PoolId = poolId, Id = nodeId, ComputeNode = node };
                 case "Disable-AzBatchComputeNodeScheduling":

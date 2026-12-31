@@ -38,7 +38,17 @@ namespace Microsoft.Azure.Commands.Batch
                 string.Format(Resources.RemovePoolConfirm, this.Id),
                 Resources.RemovePool,
                 this.Id,
-                () => BatchClient.DeletePool(this.BatchContext, this.Id, this.AdditionalBehaviors));
+                () =>
+                {
+                    if (this.UseTrack2())
+                    {
+                        BatchClient.DeletePoolThroughTrack2(this.BatchContext, this.Id, this.StopToken);
+                    }
+                    else
+                    {
+                        BatchClient.DeletePool(this.BatchContext, this.Id, this.AdditionalBehaviors);
+                    }
+                });
         }
     }
 }

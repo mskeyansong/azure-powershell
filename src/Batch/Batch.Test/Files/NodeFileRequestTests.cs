@@ -16,7 +16,6 @@ using Azure.Core;
 using Azure.Core.Pipeline;
 using Microsoft.Azure.Commands.Batch.Models;
 using Microsoft.Azure.Commands.Batch.Test.Track2;
-using Microsoft.Azure.Commands.Batch.Track2;
 using Microsoft.Azure.Commands.ResourceManager.Common;
 using Microsoft.Rest;
 using Microsoft.WindowsAzure.Commands.ScenarioTest;
@@ -263,13 +262,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
             Assert.Equal(new[] { "startup/stdout.txt", "startup/stderr.txt" }, output.Cast<PSNodeFile>().Select(f => f.Path));
         }
 
-        // Exercise file operations with a Track 2 owner even when the task was read on Track 1.
         private static PSCloudTask ReadTask(FakeBatchService account)
         {
             account.Handler.On("GET /jobs/job1/tasks/task1", HttpStatusCode.OK, TaskFromTheService());
-            PSCloudTask task = Assert.IsType<PSCloudTask>(Assert.Single(account.Run(new GetBatchTaskCommand { JobId = "job1", Id = "task1" })));
-            return account.Context.OnTrack2 && !FakeBatchService.IsFromTrack2(account.Requests.Last())
-                ? new PSCloudTask(task.omObject, new Track2Owner(account.Context), "job1") : task;
+            return Assert.IsType<PSCloudTask>(Assert.Single(account.Run(new GetBatchTaskCommand { JobId = "job1", Id = "task1" })));
         }
 
         private static PSComputeNode ReadNode(FakeBatchService account)
@@ -309,17 +305,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
                     }
                     string api = account.Context.OnTrack2 ? NewApi : OldApi;
                     Assert.Collection(account.Requests,
-                        r =>
-                        {
-                            if (files == TaskFiles)
-                            {
-                                FakeBatchService.AssertSent(r, "GET", "/jobs/job1/tasks/task1", apiVersion: FakeBatchService.Track1ApiVersion);
-                            }
-                            else
-                            {
-                                account.AssertApiVersion(r);
-                            }
-                        },
+                        account.AssertApiVersion,
                         r => AssertListing(r, files, "true", account.Context.OnTrack2, filter),
                         r => AssertFileRequest(r, "GET", files, api + next),
                         r => AssertFileRead(r, "GET", path, api));
@@ -520,6 +506,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
             }));
 
             Assert.Empty(service.Requests);
+            Assert.Null(CreatedClients.Track1(track2.Context));
             Assert.Collection(track2.Requests,
                 r =>
                 {
@@ -533,7 +520,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
                     }
                 },
                 r => AssertFileRead(r, "GET", path, NewApi, "bytes=2-7"),
-                r => AssertFileRequest(r, "DELETE", path, "recursive=false&" + OldApi));
+                r => AssertDelete(r, path, "false", onTrack2: true));
         }
 
         [Theory]
@@ -1074,6 +1061,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
                 cmdlet.DestinationStream = Stream.Null;
                 return cmdlet;
             });
+            FakeBatchService.AssertSameError(testOutput, () => NewRemoveCommand(parent, force: true));
         }
 
         [Theory]
@@ -1084,13 +1072,56 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
         [InlineData("node", "startup", true, NodeFiles + "/startup", "true")]
         public void RemoveBatchNodeFileSendsTheDelete(string parent, string path, bool recursive, string sentPath, string sentRecursive)
         {
-            service.Handler.On("DELETE " + sentPath, HttpStatusCode.OK);
+            foreach (FakeBatchService account in new[] { service, track2 })
+            {
+                account.Handler.On("DELETE " + sentPath, HttpStatusCode.OK);
+                RemoveBatchNodeFileCommand cmdlet = parent == "task"
+                    ? new RemoveBatchNodeFileCommand { JobId = "job1", TaskId = "task1", Path = path, Recursive = recursive, Force = true }
+                    : new RemoveBatchNodeFileCommand { PoolId = "pool1", ComputeNodeId = "node1", Path = path, Recursive = recursive, Force = true };
 
-            service.Run(parent == "task"
-                ? new RemoveBatchNodeFileCommand { JobId = "job1", TaskId = "task1", Path = path, Recursive = recursive, Force = true }
-                : new RemoveBatchNodeFileCommand { PoolId = "pool1", ComputeNodeId = "node1", Path = path, Recursive = recursive, Force = true });
+                Assert.Empty(account.Run(cmdlet));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", sentPath, query: Query(sentRecursive));
+                Mock.Get(cmdlet.CommandRuntime).Verify(r => r.ShouldProcess(path, "Deleting node file..."), Times.Once);
+                AssertDelete(Assert.Single(account.Requests), sentPath, sentRecursive, account.Context.OnTrack2);
+            }
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void RemoveBatchNodeFileSendsTheDeleteOnceMoreIfItsAnswerGotLost()
+        {
+            // The first one can have worked. Then the file is gone.
+            FakeBatchService.AssertSameRetry(testOutput, () => NewRemoveCommand("task", force: true), HttpStatusCode.NotFound,
+                FakeBatchService.Json("{ 'code': 'FileNotFound', 'message': { 'value': 'The specified file does not exist.' } }"));
+        }
+
+        [Theory]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveBatchNodeFileSendsNothingWithoutAYes(bool force)
+        {
+            // PowerShell asks first, and -WhatIf answers that with no, also with -Force. Then comes the cmdlet's own question.
+            var runtime = new Mock<ICommandRuntime>();
+            runtime.Setup(r => r.ShouldProcess("wd/stdout.txt", "Deleting node file...")).Returns(!force);
+            RemoveBatchNodeFileCommand cmdlet = NewRemoveCommand("task", force);
+            cmdlet.BatchContext = track2.Context;
+            cmdlet.BatchClient = new BatchClient();
+            cmdlet.CommandRuntime = runtime.Object;
+
+            cmdlet.ExecuteCmdlet();
+
+            runtime.Verify(r => r.ShouldProcess("wd/stdout.txt", "Deleting node file..."), Times.Once());
+            runtime.Verify(r => r.ShouldContinue(It.IsAny<string>(), It.IsAny<string>()), force ? Times.Never() : Times.Once());
+            Assert.Empty(track2.Requests);
+            Assert.Null(CreatedClients.Track2(track2.Context));
+        }
+
+        private static RemoveBatchNodeFileCommand NewRemoveCommand(string parent, bool force)
+        {
+            return parent == "task"
+                ? new RemoveBatchNodeFileCommand { JobId = "job1", TaskId = "task1", Path = "wd/stdout.txt", Force = force }
+                : new RemoveBatchNodeFileCommand { PoolId = "pool1", ComputeNodeId = "node1", Path = "startup/stdout.txt", Force = force };
         }
 
         [Theory]
@@ -1106,11 +1137,22 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
                 .OnPages("GET " + files, FilesPage(files, null, parent == "task" ? "wd/stdout.txt" : "startup/stdout.txt"));
             PSNodeFile file = Assert.IsType<PSNodeFile>(Assert.Single(service.Run(NewListingCommand(parent))));
 
-            service.Run(new RemoveBatchNodeFileCommand { InputObject = file, Force = true });
+            // A Track 1 file owns its client. The next record must be free to use the supplied context again.
+            var cmdlet = new RemoveBatchNodeFileCommand { InputObject = file, Force = true };
+            Assert.Empty(track2.Run(cmdlet));
+            Assert.Empty(track2.Requests);
 
             Assert.Collection(service.Requests,
-                r => FakeBatchService.AssertSent(r, "GET", files, query: Query("true")),
-                r => FakeBatchService.AssertSent(r, "DELETE", path, query: Query("false")));
+                r => AssertListing(r, files, "true", false),
+                r => AssertDelete(r, path, "false", onTrack2: false));
+
+            track2.Handler.On("DELETE " + path, HttpStatusCode.OK)
+                .OnPages("GET " + files, FilesPage(files, null, file.Path));
+            cmdlet.InputObject = Assert.IsType<PSNodeFile>(Assert.Single(track2.Run(NewListingCommand(parent))));
+            Assert.Empty(track2.Run(cmdlet));
+            Assert.Collection(track2.Requests,
+                r => AssertListing(r, files, "true", true),
+                r => AssertDelete(r, path, "false", onTrack2: true));
         }
 
         private static void MissingFile(FakeBatchService account, string request)
@@ -1148,6 +1190,20 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
             Assert.Contains("ocp-date", request.Headers);
         }
 
+        private static void AssertDelete(RecordedRequest request, string path, string recursive, bool onTrack2)
+        {
+            string query = onTrack2 ? NewApi + "&recursive=" + recursive : "recursive=" + recursive + "&" + OldApi;
+            AssertFileRequest(request, "DELETE", path, query);
+            if (onTrack2)
+            {
+                Assert.Equal("true", Assert.Contains("return-client-request-id", request.Headers));
+            }
+            else
+            {
+                Assert.DoesNotContain("return-client-request-id", request.Headers);
+            }
+        }
+
         private static void AssertFileRequest(RecordedRequest request, string method, string path, string query, string range = null)
         {
             Assert.Equal(method + " " + FakeBatchService.AccountUrl + path + "?" + query, request.Method + " " + request.Uri.AbsoluteUri);
@@ -1176,20 +1232,6 @@ namespace Microsoft.Azure.Commands.Batch.Test.Files
             return parent == "task"
                 ? new GetBatchNodeFileContentCommand { JobId = "job1", TaskId = "task1", Path = "wd/stdout.txt" }
                 : new GetBatchNodeFileContentCommand { PoolId = "pool1", ComputeNodeId = "node1", Path = "startup/stdout.txt" };
-        }
-
-        /// <summary>
-        /// The query of a listing or a delete: recursive is always sent, $filter only when there is one.
-        /// </summary>
-        private static Dictionary<string, string> Query(string recursive, string filter = null)
-        {
-            Dictionary<string, string> query = new Dictionary<string, string> { { "recursive", recursive } };
-            if (filter != null)
-            {
-                query.Add("$filter", filter);
-            }
-
-            return query;
         }
 
         private static IEnumerable<string> Verbose(BatchObjectModelCmdletBase cmdlet)

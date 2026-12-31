@@ -52,7 +52,17 @@ namespace Microsoft.Azure.Commands.Batch
                 string.Format(Resources.RemoveTaskConfirm, taskId),
                 Resources.RemoveTask,
                 taskId,
-                () => BatchClient.DeleteTask(parameters));
+                () =>
+                {
+                    if (parameters.TaskById != null && this.UseTrack2())
+                    {
+                        BatchClient.DeleteTaskThroughTrack2(parameters.TaskById, this.StopToken);
+                    }
+                    else
+                    {
+                        BatchClient.DeleteTask(parameters);
+                    }
+                });
         }
     }
 }
