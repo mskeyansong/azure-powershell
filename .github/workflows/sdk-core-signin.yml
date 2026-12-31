@@ -1,0 +1,154 @@
+# Test only, never to be merged. Builds Az.Accounts from one commit, for a test by hand. Runs no tests and needs no secrets.
+name: Az.Accounts build for a test by hand
+'on':
+  push:
+    branches: ['ci/sdk-core-signin']
+
+permissions:
+  contents: read
+# A new push cancels the older run.
+concurrency:
+  group: sdk-core-signin
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'mskeyansong/azure-powershell' && github.ref == 'refs/heads/ci/sdk-core-signin' && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      COMMIT: 965da31654007a0ad54d3f704089e500fc85b4e4
+      PowerShellPlatform: PowerShell Core
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_CLI_UI_LANGUAGE: en-US
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+      DOTNET_NOLOGO: '1'
+      MSBUILDDISABLENODEREUSE: '1'
+      NuGetAudit: 'false'
+      POWERSHELL_TELEMETRY_OPTOUT: '1'
+      POWERSHELL_UPDATECHECK: 'Off'
+      UseSharedCompilation: 'false'
+    steps:
+      # The commit before it shows which DLLs were generated.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            src/Accounts
+            src/lib
+            src/shared
+            tools/Az
+            tools/AzPreview
+            tools/BuildScripts
+            tools/LocalFeed
+            tools/StaticAnalysis
+            tools/TestFx
+            tools/Tools.Common
+            tools/VersionController
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+          check-latest: false
+          skip-lts-prepass: true
+      - name: Build the module, clean it, check it and make both copies
+        working-directory: source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $work = $env:GITHUB_WORKSPACE
+          if ((git rev-parse HEAD) -ne $env:COMMIT) { throw 'Not the expected commit.' }
+          $generated = @(git diff --no-renames --name-only 'HEAD^' HEAD -- 'src/lib/*.dll')
+          if ($generated.Count -ne 14) { throw "$($generated.Count) generated DLLs instead of 14." }
+
+          Set-Content "$work\global.json" '{"sdk":{"version":"8.0.100","rollForward":"latestFeature","allowPrerelease":false}}'
+          $env:NUGET_PACKAGES = "$work\packages"
+          $env:RestoreConfigFile = "$work\feeds.config"
+          # The repo's feed doesn't have the new versions yet. Only these packages come from nuget.org.
+          $new = 'Azure.Core', 'Microsoft.Bcl.AsyncInterfaces', 'Microsoft.Identity.Client', 'Microsoft.Identity.Client.Broker',
+              'Microsoft.Identity.Client.Extensions.Msal', 'Microsoft.Identity.Client.NativeInterop', 'System.ClientModel',
+              'System.IO.Pipelines', 'System.Text.Encodings.Web', 'System.Text.Json'
+          Set-Content $env:RestoreConfigFile @"
+          <configuration>
+            <packageSources><clear />
+              <add key="azure-powershell" value="https://pkgs.dev.azure.com/azclitools/public/_packaging/azure-powershell/nuget/v3/index.json" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="azure-powershell"><package pattern="*" /></packageSource>
+              <packageSource key="nuget.org">$(-join ($new | ForEach-Object { "<package pattern=`"$_`" />" }))</packageSource>
+            </packageSourceMapping>
+          </configuration>
+          "@
+
+          # The script that the repo's CI builds with. It ignores exit codes, so they are kept here.
+          $log = "$work\build.log"
+          $exe = (Get-Command dotnet -CommandType Application -TotalCount 1).Source
+          $failed = [Collections.Generic.List[string]]::new()
+          function dotnet { & $exe @args; if ($LASTEXITCODE) { $failed.Add("dotnet $args") } }
+          $PSNativeCommandUseErrorActionPreference = $false
+          & .\tools\BuildScripts\BuildModules.ps1 -RepoRoot $PWD.Path -Configuration Debug -TargetModule Accounts *> $log
+          if ($LASTEXITCODE -or $failed -or (Select-String .\artifacts\Build.log -Pattern ':\s*error\s' -Quiet)) {
+              Get-Content $log -Tail 80
+              throw "The build failed. $failed"
+          }
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          # The same cleaning as before a release.
+          $clean = (New-Item -ItemType Directory .\artifacts\Smoke).FullName
+          $module = "$clean\Az.Accounts"
+          Copy-Item .\artifacts\Debug\Az.Accounts $clean -Recurse
+          & .\tools\CleanupBuild.ps1 -BuildConfig Smoke *>> $log
+          Import-Module .\tools\PublishModules.psm1 -Function Add-PSM1Dependency, Remove-ModuleDependencies -Force
+          Add-PSM1Dependency -Path "$module\Az.Accounts.psd1"
+          Remove-ModuleDependencies -Path "$module\Az.Accounts.psd1"
+
+          foreach ($path in $generated) {
+              if ((Get-FileHash $path).Hash -ne (Get-FileHash "$module\$($path.Substring(4))").Hash) { throw "The module doesn't have the $path of this commit." }
+          }
+          $manifest = Import-PowerShellDataFile "$module\Az.Accounts.psd1"
+          foreach ($file in @($manifest.RootModule; $manifest.RequiredAssemblies; $manifest.NestedModules; $manifest.FormatsToProcess; $manifest.TypesToProcess)) {
+              if ($file -and !(Test-Path "$module\$file")) { throw "$file is missing." }
+          }
+
+          # Windows PowerShell refuses the delay-signed FuzzySharp.dll of a Debug build. The release of Az has the same file, signed.
+          if ((Get-FileHash "$module\FuzzySharp.dll").Hash -ne '756AABCC28574BFDAEDD2566447FB22F99A2A1F4BA760E5D553A1E705084C3A6') { throw 'Unexpected FuzzySharp.dll in the build.' }
+          $archive = "$work\Az.tar.gz"
+          Invoke-WebRequest 'https://github.com/Azure/azure-powershell/releases/download/v17.0.0-November2026/Az-Cmdlets-17.0.0.41393.tar.gz' -OutFile $archive -MaximumRetryCount 4 -RetryIntervalSec 5
+          if ((Get-FileHash $archive).Hash -ne '6DC07521FE686A298A782FF50994E8D24D284D13D86D0CCC357E4B27EBE43A1F') { throw 'Wrong release archive.' }
+          $tar = [Formats.Tar.TarReader]::new([IO.Compression.GZipStream]::new([IO.File]::OpenRead($archive), [IO.Compression.CompressionMode]::Decompress))
+          while ($entry = $tar.GetNextEntry()) {
+              if ((Split-Path $entry.Name -Leaf) -eq 'Az.Accounts.5.5.5.nupkg') { $entry.ExtractToFile("$work\released.zip", $false); break }
+          }
+          $tar.Dispose()
+          $zip = [IO.Compression.ZipFile]::OpenRead("$work\released.zip")
+          [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('FuzzySharp.dll'), "$work\FuzzySharp.dll")
+          $zip.Dispose()
+          if ((Get-FileHash "$work\FuzzySharp.dll").Hash -ne '1505D5AB2DE9B8981F51C817D62D7A43F18A031155EF0221496CBECDD0650BFE') { throw 'Wrong signed FuzzySharp.dll.' }
+
+          $out = (New-Item -ItemType Directory "$work\module").FullName
+          foreach ($version in '7', '5.1') { Copy-Item $module (New-Item -ItemType Directory "$out\$version").FullName -Recurse }
+          Copy-Item "$work\FuzzySharp.dll" "$out\5.1\Az.Accounts\FuzzySharp.dll" -Force
+          Set-Content "$out\build.txt" "Commit=$env:COMMIT", "DotNetSdk=$(dotnet --version)", "Run=$env:GITHUB_RUN_ID"
+          $lines = foreach ($file in Get-ChildItem $out -Recurse -File) {
+              "$((Get-FileHash $file.FullName).Hash.ToLower())  $([IO.Path]::GetRelativePath($out, $file.FullName).Replace('\', '/'))"
+          }
+          [IO.File]::WriteAllText("$out\files.sha256", ($lines -join "`n") + "`n")
+          $seven = @($lines -like '*  7/*' -replace '  7/', '  ')
+          $desktop = @($lines -like '*  5.1/*' -replace '  5\.1/', '  ')
+          $different = (Compare-Object $seven $desktop).InputObject -replace '^\S+  ' | Select-Object -Unique
+          if ($different -ne 'Az.Accounts/FuzzySharp.dll') { throw "The two copies differ in: $different" }
+          Get-Content "$out\build.txt"
+          "$($seven.Count) files in each copy, only FuzzySharp.dll is different. The $($generated.Count) generated DLLs are the files from src/lib."
+      - name: Both copies, files.sha256 and build.txt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Az.Accounts-965da31654
+          path: module
+          if-no-files-found: error
+          retention-days: 3
