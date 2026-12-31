@@ -147,7 +147,9 @@ namespace AzDev.Services.Assembly
                 throw new Exception("Error reading or parsing CG manifest file.");
             }
 
-            cgManifestObj.Registrations = inspectedAssemblies.Select(asm =>
+            // Different PowerShell editions can use different assets from the same package.
+            var packages = inspectedAssemblies.DistinctBy(asm => (asm.DevAssembly.PackageName, asm.DevAssembly.PackageVersion));
+            cgManifestObj.Registrations = packages.Select(asm =>
             {
                 return new CgRegistration
                 {

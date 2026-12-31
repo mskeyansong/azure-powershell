@@ -64,7 +64,7 @@ namespace AzDev.Cmdlets.Dep
             System.Management.Automation.Language.CommandAst commandAst,
             System.Collections.IDictionary fakeBoundParameters)
         {
-            var frameworks = new[] { "netstandard2.0", "net45", "net46", "net47", "net461", "net462" };
+            var frameworks = new[] { "netstandard2.0", "netstandard2.1", "net45", "net46", "net47", "net461", "net462" };
             return frameworks
                 .Where(f => f.StartsWith(wordToComplete, System.StringComparison.OrdinalIgnoreCase))
                 .Select(f => new CompletionResult(f, f, CompletionResultType.ParameterValue, f));
