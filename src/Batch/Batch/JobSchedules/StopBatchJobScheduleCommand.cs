@@ -27,7 +27,14 @@ namespace Microsoft.Azure.Commands.Batch
 
         protected override void ExecuteCmdletImpl()
         {
-            BatchClient.TerminateJobSchedule(this.BatchContext, this.Id, this.AdditionalBehaviors);
+            if (this.UseTrack2())
+            {
+                BatchClient.TerminateJobScheduleThroughTrack2(this.BatchContext, this.Id, this.StopToken);
+            }
+            else
+            {
+                BatchClient.TerminateJobSchedule(this.BatchContext, this.Id, this.AdditionalBehaviors);
+            }
         }
     }
 }

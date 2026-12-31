@@ -866,26 +866,34 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
             Assert.All(service.Requests, service.AssertApiVersion);
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void StopBatchJobSendsTheTerminateReason()
+        [InlineData(false, "No longer needed")]
+        [InlineData(true, "No longer needed")]
+        [InlineData(false, "")]
+        [InlineData(true, "")]
+        public void StopBatchJobSendsTheTerminateReason(bool onTrack2, string reason)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobs/job1/terminate", HttpStatusCode.Accepted);
 
-            service.Run(new StopBatchJobCommand { Id = "job1", TerminateReason = "No longer needed" });
+            Assert.Empty(service.Run(new StopBatchJobCommand { Id = "job1", TerminateReason = reason }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobs/job1/terminate", body: "{ 'terminateReason': 'No longer needed' }");
+            service.AssertOnlyRequest("POST", "/jobs/job1/terminate", body: "{ 'terminateReason': '" + reason + "' }");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void StopBatchJobWithoutAReasonSendsNoBody()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StopBatchJobWithoutAReasonSendsNoBody(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobs/job1/terminate", HttpStatusCode.Accepted);
 
-            service.Run(new StopBatchJobCommand { Id = "job1" });
+            Assert.Empty(service.Run(new StopBatchJobCommand { Id = "job1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobs/job1/terminate");
+            service.AssertOnlyRequest("POST", "/jobs/job1/terminate");
         }
 
         [Theory]
@@ -906,15 +914,34 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
             service.AssertOnlyRequest("POST", "/jobs/job1/disable", body: "{ 'disableTasks': '" + sent + "' }");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void EnableBatchJobSendsTheEnable()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchJobSendsTheEnable(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobs/job1/enable", HttpStatusCode.Accepted);
 
-            service.Run(new EnableBatchJobCommand { Id = "job1" });
+            Assert.Empty(service.Run(new EnableBatchJobCommand { Id = "job1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobs/job1/enable");
+            service.AssertOnlyRequest("POST", "/jobs/job1/enable");
+        }
+
+        [Theory]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchJobRejectsABlankIdBeforeOpeningAClient(bool onTrack2)
+        {
+            service.Context.OnTrack2 = onTrack2;
+
+            var error = Assert.Throws<ArgumentNullException>(() => service.Run(new EnableBatchJobCommand { Id = " " }));
+
+            Assert.Equal("jobId", error.ParamName);
+            Assert.Empty(service.Requests);
+            Assert.Null(CreatedClients.Track1(service.Context));
+            Assert.Null(CreatedClients.Track2(service.Context));
         }
 
         [Fact]
@@ -950,7 +977,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.Jobs
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         public void JobActionErrorsAreTheSameOnBothSdks()
         {
+            FakeBatchService.AssertSameError(testOutput, () => new EnableBatchJobCommand { Id = "job1" });
             FakeBatchService.AssertSameError(testOutput, () => new DisableBatchJobCommand { Id = "job1", DisableJobOption = DisableJobOption.Wait });
+            FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobCommand { Id = "job1", TerminateReason = "Stopped" });
+            FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobCommand { Id = "job1" });
         }
 
         private const string StatusPath = "/jobs/job1/jobpreparationandreleasetaskstatus";

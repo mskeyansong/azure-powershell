@@ -35,7 +35,14 @@ namespace Microsoft.Azure.Commands.Batch
             {
                 TerminateReason = this.TerminateReason
             };
-            BatchClient.TerminateJob(parameters);
+            if (this.UseTrack2())
+            {
+                BatchClient.TerminateJobThroughTrack2(parameters, this.StopToken);
+            }
+            else
+            {
+                BatchClient.TerminateJob(parameters);
+            }
         }
     }
 }

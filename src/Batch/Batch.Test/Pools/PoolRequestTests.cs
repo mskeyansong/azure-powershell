@@ -926,15 +926,19 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
             service.AssertOnlyRequest("POST", "/pools/pool1/resize", body: body);
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void StopBatchPoolResizeSendsTheStop()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StopBatchPoolResizeSendsTheStop(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/stopresize", HttpStatusCode.Accepted);
 
-            service.Run(new StopBatchPoolResizeCommand { Id = "pool1" });
+            List<object> output = service.Run(new StopBatchPoolResizeCommand { Id = "pool1" });
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/stopresize");
+            service.AssertOnlyRequest("POST", "/pools/pool1/stopresize");
+            Assert.Empty(output);
         }
 
         [Theory]
@@ -963,15 +967,19 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
             Assert.Empty(output);
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void DisableBatchAutoScaleSendsTheDisable()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DisableBatchAutoScaleSendsTheDisable(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/disableautoscale", HttpStatusCode.OK);
 
-            service.Run(new DisableBatchAutoScaleCommand { Id = "pool1" });
+            List<object> output = service.Run(new DisableBatchAutoScaleCommand { Id = "pool1" });
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/disableautoscale");
+            service.AssertOnlyRequest("POST", "/pools/pool1/disableautoscale");
+            Assert.Empty(output);
         }
 
         [Theory]
@@ -1077,7 +1085,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Start-AzBatchPoolResize")]
+        [InlineData("Stop-AzBatchPoolResize")]
         [InlineData("Enable-AzBatchAutoScale")]
+        [InlineData("Disable-AzBatchAutoScale")]
         [InlineData("Test-AzBatchAutoScale")]
         public void AnErrorIsTheSameOnBothSdks(string name)
         {
@@ -1090,7 +1100,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
         public static IEnumerable<object[]> Actions => new List<object[]>
         {
             new object[] { "Start-AzBatchPoolResize", HttpStatusCode.Accepted, null },
+            new object[] { "Stop-AzBatchPoolResize", HttpStatusCode.Accepted, null },
             new object[] { "Enable-AzBatchAutoScale", HttpStatusCode.OK, null },
+            new object[] { "Disable-AzBatchAutoScale", HttpStatusCode.OK, null },
             new object[] { "Test-AzBatchAutoScale", HttpStatusCode.OK, "{\"timestamp\":\"2026-11-30T08:00:00Z\",\"results\":\"$TargetDedicatedNodes=2;\"}" },
         };
 
@@ -1143,7 +1155,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
             switch (name)
             {
                 case "Start-AzBatchPoolResize": return new StartBatchPoolResizeCommand { Id = "pool1", TargetDedicatedComputeNodes = 2, ResizeTimeout = TimeSpan.FromMinutes(30) };
+                case "Stop-AzBatchPoolResize": return new StopBatchPoolResizeCommand { Id = "pool1" };
                 case "Enable-AzBatchAutoScale": return new EnableBatchAutoScaleCommand { Id = "pool1", AutoScaleFormula = "$TargetDedicatedNodes=2;", AutoScaleEvaluationInterval = TimeSpan.FromMinutes(10) };
+                case "Disable-AzBatchAutoScale": return new DisableBatchAutoScaleCommand { Id = "pool1" };
                 case "Test-AzBatchAutoScale": return new TestBatchAutoScaleCommand { Id = "pool1", AutoScaleFormula = "$TargetDedicatedNodes=2;" };
                 default: throw new ArgumentException(name);
             }

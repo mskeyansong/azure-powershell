@@ -327,6 +327,25 @@ namespace Microsoft.Azure.Commands.Batch.Models
         }
 
         /// <summary>
+        /// Does the same as <see cref="StopResizePool"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet. It
+        /// doesn't wait until the resize has stopped either.
+        /// </summary>
+        /// <param name="context">The account to use.</param>
+        /// <param name="poolId">The id of the pool.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void StopResizePoolThroughTrack2(BatchAccountContext context, string poolId, CancellationToken stopToken)
+        {
+            if (string.IsNullOrWhiteSpace(poolId))
+            {
+                throw new ArgumentNullException("poolId");
+            }
+
+            WriteVerbose(string.Format(Resources.StopResizingPool, poolId));
+            T2.BatchClient client = context.Track2Client;
+            Track2Errors.Call(() => client.StopPoolResize(WaitUntil.Started, poolId, cancellationToken: stopToken));
+        }
+
+        /// <summary>
         /// Enables automatic scaling on the specified pool.
         /// </summary>
         /// <param name="parameters">The parameters specifying the pool and autoscale parameters.</param>
@@ -380,6 +399,20 @@ namespace Microsoft.Azure.Commands.Batch.Models
             WriteVerbose(string.Format(Resources.DisableAutoScale, poolId));
             PoolOperations poolOperations = parameters.Context.BatchOMClient.PoolOperations;
             poolOperations.DisableAutoScale(poolId, parameters.AdditionalBehaviors);
+        }
+
+        /// <summary>
+        /// Does the same as <see cref="DisableAutoScale"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet.
+        /// </summary>
+        /// <param name="parameters">The parameters specifying the target pool.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void DisableAutoScaleThroughTrack2(PoolOperationParameters parameters, CancellationToken stopToken)
+        {
+            string poolId = parameters.Pool == null ? parameters.PoolId : parameters.Pool.Id;
+
+            WriteVerbose(string.Format(Resources.DisableAutoScale, poolId));
+            T2.BatchClient client = parameters.Context.Track2Client;
+            Track2Errors.Call(() => client.DisablePoolAutoScale(poolId, cancellationToken: stopToken));
         }
 
         /// <summary>
