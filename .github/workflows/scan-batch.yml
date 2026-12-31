@@ -16,6 +16,20 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - { label: pr30617, head: c87cba4a9fb78793243c94436840b1608e2540f3, files: 60 }
+          - { label: pr30618, head: 8e2dcce1af1676ded1be4ab2ef76c0e586f309c7, files: 73 }
+          - { label: new5, head: 3f2231c53847a4754bc65eac6eb144c1cdddf75d, files: 60 }
+          - { label: new6, head: ff3047ef9f5725d892e172c048268997eb3455de, files: 73 }
+          - { label: new7, head: 914de2cfa2afb726c69030dd3d19de22508de3a5, files: 137 }
+          - { label: new8, head: 15843be2a1cd4b9953d3bbba8de36a52aa79d198, files: 143 }
+          - { label: pr30613, head: 42b7528bb907a60f235eedc6a2212884d8b20106, files: 16 }
+          - { label: pr30614, head: f3214fe58246058451f704bb9f0bf3ffc66bf2cc, files: 30 }
+          - { label: pr30615, head: 7c6e03b21d9a74dde59c4c7ba09add8e3828029f, files: 64 }
+          - { label: pr30616, head: d4e4a1153dd8f6a1c1861dab83725bd18933cdc8, files: 65 }
+          - { label: new1, head: 95b4aa0dedbeb0c8bfd1ccf1fa91c0081ebaa354, files: 30 }
+          - { label: new2, head: f73661c7ebf37da9a8560ce66c35c2c76f0e257f, files: 16 }
+          - { label: new3, head: 9aa86c5ae277f64b64c1b1f39d2bb2cfe24822a2, files: 64 }
+          - { label: new4, head: b68e85d978d6562197cbeca7a7b775cffe8d2ea0, files: 65 }
           - { label: control, head: 42b7528bb907a60f235eedc6a2212884d8b20106, files: 16 }
     env:
       BASE: 17421d17749f1ed7c9fff1c69d94e805ecfc7f04
@@ -85,27 +99,25 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $reports = @(Get-ChildItem . -Recurse -Force -File -Filter '*.sarif*' | Where-Object Name -Match '\.sarif(\.json)?$')
-          if (!$reports) { throw 'No SARIF report' }
-          $hits = foreach ($report in $reports) {
-            Write-Host "Report: $($report.FullName)"
-            Copy-Item $report.FullName ".\artifacts\$($report.Name)"
-            $sarif = Get-Content -Raw $report.FullName | ConvertFrom-Json -AsHashtable
-            foreach ($run in $sarif.runs) {
-              Write-Host "Scanner: $($run.tool.driver.name) $($run.tool.driver.version)"
-              foreach ($hit in $run.results) {
-                $pos = $hit.locations[0].physicalLocation
-                "$($hit.ruleId) $($pos.artifactLocation.uri) :$($pos.region.startLine)"
-              }
+          $report = '.\.gdn\.r\credscan\001\credscan-matches.sarif'
+          Copy-Item $report .\artifacts
+          $sarif = Get-Content -Raw $report | ConvertFrom-Json -AsHashtable
+          if (!($sarif.runs.tool.driver.name -contains 'CredentialScanner')) { throw 'Missing CredScan run' }
+          $hits = foreach ($run in $sarif.runs) {
+            Write-Host "Scanner: $($run.tool.driver.name) $($run.tool.driver.version)"
+            foreach ($hit in $run.results) {
+              $pos = $hit.locations[0].physicalLocation
+              $file = $pos.artifactLocation.uri -replace '^.*?/SecurityTmp/', ''
+              "$($hit.ruleId) ${file}:$($pos.region.startLine)"
             }
           }
-          $hits = @($hits | Sort-Object -Unique)
+          $hits = @($hits | Where-Object { $_ })
           $code = Get-Content .\artifacts\exit.txt
           $summary = @("$env:LABEL ${{ matrix.head }}: ${{ matrix.files }} changed files; guardian exit $code; $($hits.Count) findings") + $hits
           $summary | Set-Content .\artifacts\summary.txt
           $summary | ForEach-Object { Write-Host $_; "    $_" >> $env:GITHUB_STEP_SUMMARY }
           if ($env:LABEL -eq 'control') {
-            if (!($hits -match 'control.config')) { throw 'Synthetic control not detected' }
+            if ($code -ne '1' -or $hits -notcontains 'CSCAN-AZURE0070 control.config:1') { throw 'Synthetic control not detected' }
           } elseif ($hits.Count) { throw 'CredScan reported findings' }
       - name: Save the file list and reports
         if: always()
