@@ -40,7 +40,14 @@ namespace Microsoft.Azure.Commands.Batch
             ComputeNodeOperationParameters parameters = new ComputeNodeOperationParameters(this.BatchContext, this.PoolId,
                 this.Id, this.ComputeNode, this.AdditionalBehaviors);
 
-            BatchClient.EnableComputeNodeScheduling(parameters);
+            if (parameters.NodeById != null && this.UseTrack2())
+            {
+                BatchClient.EnableComputeNodeSchedulingThroughTrack2(parameters, this.StopToken);
+            }
+            else
+            {
+                BatchClient.EnableComputeNodeScheduling(parameters);
+            }
         }
     }
 }

@@ -15,6 +15,7 @@
 using Microsoft.Azure.Batch;
 using Microsoft.Azure.Batch.Common;
 using Microsoft.Azure.Commands.Batch.Models;
+using Microsoft.Azure.Commands.Batch.Track2;
 using System.Management.Automation;
 using Constants = Microsoft.Azure.Commands.Batch.Utils.Constants;
 using Microsoft.WindowsAzure.Commands.Common.CustomAttributes;
@@ -50,7 +51,15 @@ namespace Microsoft.Azure.Commands.Batch
             {
                 ReimageOption = this.ReimageOption
             };
-            BatchClient.ReimageComputeNode(parameters);
+            // Track 1 sends an option without a name as its number. Track 2 can only send a text.
+            if (parameters.NodeById != null && this.UseTrack2() && Track2Enums.HasName(this.ReimageOption))
+            {
+                BatchClient.ReimageComputeNodeThroughTrack2(parameters, this.StopToken);
+            }
+            else
+            {
+                BatchClient.ReimageComputeNode(parameters);
+            }
         }
     }
 }
