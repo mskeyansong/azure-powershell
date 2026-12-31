@@ -1,0 +1,92 @@
+# Test only, never to be merged.
+name: Az.Accounts shared libraries on every platform
+'on':
+  push:
+    branches: ['ci/sdk-core-platforms']
+
+permissions:
+  contents: read
+# A new push cancels the older run.
+concurrency:
+  group: sdk-core-platforms
+  cancel-in-progress: true
+
+env:
+  AZURE_CLIENTS_SHOW_SECRETS_WARNING: 'true'
+  PowerShellPlatform: PowerShell Core
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_CLI_UI_LANGUAGE: en-US
+  DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+  DOTNET_NOLOGO: '1'
+  GIT_TERMINAL_PROMPT: '0'
+  MSBUILDDISABLENODEREUSE: '1'
+  NuGetAudit: 'false'
+  POWERSHELL_TELEMETRY_OPTOUT: '1'
+  POWERSHELL_UPDATECHECK: 'Off'
+  UseSharedCompilation: 'false'
+
+jobs:
+  check:
+    if: github.repository == 'mskeyansong/azure-powershell' && github.ref == 'refs/heads/ci/sdk-core-platforms' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          persist-credentials: false
+          sparse-checkout: .github/sdk-core-platforms
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+          check-latest: false
+          skip-lts-prepass: true
+      # The steps' limits are lower than the job's, so the results still get uploaded.
+      - name: Build main, the change, and the change with Batch SDK 1.1.0
+        timeout-minutes: 40
+        run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Build
+      - name: Load the modules and create the async pager in every PowerShell
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Load
+      - name: Accounts tests with an open network, main and then the change
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Test
+      - name: Results, including failures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.os }}
+          path: results
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  # Red when a result is missing, for example because a machine never got that far.
+  verdict:
+    needs: check
+    if: ${{ always() && github.repository == 'mskeyansong/azure-powershell' && github.ref == 'refs/heads/ci/sdk-core-platforms' && !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          persist-credentials: false
+          sparse-checkout: .github/sdk-core-platforms
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: results
+      - name: One table for all systems
+        shell: pwsh
+        run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Verdict
