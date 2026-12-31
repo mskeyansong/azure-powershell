@@ -1,0 +1,10 @@
+src/Batch/Batch.Test/Batch.Test.csproj
+src/Batch/Batch.Test/Track2/Track2RawJsonTests.cs
+src/Batch/Batch.Test/Track2/Track2WorkaroundsTests.cs
+src/Batch/Batch/Batch.csproj
+src/Batch/Batch/ChangeLog.md
+src/Batch/Batch/Models/BatchAccountContext.cs
+src/Batch/Batch/Track2/BatchTokenCredential.cs
+src/Batch/Batch/Track2/Track2ModelMapper.cs
+src/Batch/Batch/Track2/Track2RawJson.cs
+src/Batch/Batch/Track2/Workarounds/Track2Workarounds.cs

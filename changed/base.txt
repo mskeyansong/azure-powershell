@@ -1,0 +1,4 @@
+src/Batch/Batch/BatchCmdletBase.cs
+src/Batch/Batch/ChangeLog.md
+src/Batch/Batch.Test/FakeBatchService.cs
+src/Batch/Batch/Batch.csproj
