@@ -263,6 +263,24 @@ namespace Microsoft.Azure.Commands.Batch.Models
         }
 
         /// <summary>
+        /// Does the same as <see cref="DeletePool"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet. It
+        /// doesn't wait until the pool is gone either.
+        /// </summary>
+        /// <param name="context">The account to use.</param>
+        /// <param name="poolId">The id of the pool to delete.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void DeletePoolThroughTrack2(BatchAccountContext context, string poolId, CancellationToken stopToken)
+        {
+            if (string.IsNullOrWhiteSpace(poolId))
+            {
+                throw new ArgumentNullException("poolId");
+            }
+
+            T2.BatchClient client = context.Track2Client;
+            Track2Errors.Call(() => client.DeletePool(WaitUntil.Started, poolId, cancellationToken: stopToken));
+        }
+
+        /// <summary>
         /// Resizes the specified pool.
         /// </summary>
         /// <param name="parameters">The parameters to use when resizing the pool.</param>

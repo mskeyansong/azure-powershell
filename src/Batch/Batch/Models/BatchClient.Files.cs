@@ -219,6 +219,15 @@ namespace Microsoft.Azure.Commands.Batch.Models
             }
         }
 
+        internal void DeleteNodeFileThroughTrack2(bool recursive, NodeFileOperationParameters file, CancellationToken cancellationToken)
+        {
+            var client = file.Track2Client;
+            string path = file.RequiredPath;
+            Track2Errors.Call(() => file.NodeFileType == PSNodeFileType.Task
+                ? client.DeleteTaskFile(file.JobId, file.TaskId, path, recursive: recursive, cancellationToken: cancellationToken)
+                : client.DeleteNodeFile(file.PoolId, file.ComputeNodeId, path, recursive: recursive, cancellationToken: cancellationToken)).Dispose();
+        }
+
         /// <summary>
         /// Downloads a node file using the specified options.
         /// </summary>

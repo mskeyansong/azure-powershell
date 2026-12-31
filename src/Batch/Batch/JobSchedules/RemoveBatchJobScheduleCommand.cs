@@ -36,7 +36,17 @@ namespace Microsoft.Azure.Commands.Batch
                 string.Format(Resources.RemoveJobScheduleConfirm, this.Id),
                 Resources.RemoveJobSchedule,
                 this.Id,
-                () => BatchClient.DeleteJobSchedule(this.BatchContext, this.Id, this.AdditionalBehaviors));
+                () =>
+                {
+                    if (this.UseTrack2())
+                    {
+                        BatchClient.DeleteJobScheduleThroughTrack2(this.BatchContext, this.Id, this.StopToken);
+                    }
+                    else
+                    {
+                        BatchClient.DeleteJobSchedule(this.BatchContext, this.Id, this.AdditionalBehaviors);
+                    }
+                });
         }
     }
 }

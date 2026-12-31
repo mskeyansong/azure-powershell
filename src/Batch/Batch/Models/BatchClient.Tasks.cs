@@ -413,6 +413,18 @@ namespace Microsoft.Azure.Commands.Batch.Models
         }
 
         /// <summary>
+        /// Does the same as <see cref="DeleteTask"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet, with the
+        /// IDs of the job and the task.
+        /// </summary>
+        /// <param name="parameters">The parameters indicating which task to delete.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void DeleteTaskThroughTrack2(TaskOperationParameters parameters, CancellationToken stopToken)
+        {
+            T2.BatchClient client = parameters.Track2Client;
+            Track2Errors.Call(() => client.DeleteTask(parameters.JobId, parameters.TaskId, cancellationToken: stopToken));
+        }
+
+        /// <summary>
         /// Terminates the specified task.
         /// </summary>
         /// <param name="parameters">The parameters indicating which task to terminate.</param>

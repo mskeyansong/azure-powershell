@@ -111,13 +111,13 @@ function Test-DeleteNodeFileByTask
     $filter = "startswith(name,'$filePath')"
     $files = Get-AzBatchNodeFile -JobId $jobId -TaskId $taskId -Filter $filter -Recursive -BatchContext $context
     Assert-AreEqual $filePath $files.Path
-    Assert-True { $context.UsedTrack2 }
-    Assert-False { $context.UsedTrack1 }
 
     Get-AzBatchNodeFile -JobId $jobId -TaskId $taskId -Path $filePath -BatchContext $context | Remove-AzBatchNodeFile -Force -BatchContext $context
     
     $files = Get-AzBatchNodeFile -JobId $jobId -TaskId $taskId -Filter $filter -Recursive -BatchContext $context
     Assert-Null $files
+    Assert-True { $context.UsedTrack2 }
+    Assert-False { $context.UsedTrack1 }
 }
 
 <#
@@ -141,11 +141,11 @@ function Test-DeleteNodeFileByComputeNode
     $filter = "startswith(name,'$filePath')"
     $files = Get-AzBatchNodeFile $poolId $computeNodeId -Filter $filter -Recursive -BatchContext $context
     Assert-AreEqual $filePath $files.Path
-    Assert-True { $context.UsedTrack2 }
-    Assert-False { $context.UsedTrack1 }
 
     Get-AzBatchNodeFile $poolId $computeNodeId $filePath -BatchContext $context | Remove-AzBatchNodeFile -Force -BatchContext $context
 
     $files = Get-AzBatchNodeFile $poolId $computeNodeId -Filter $filter -Recursive -BatchContext $context
     Assert-Null $files
+    Assert-True { $context.UsedTrack2 }
+    Assert-False { $context.UsedTrack1 }
 }

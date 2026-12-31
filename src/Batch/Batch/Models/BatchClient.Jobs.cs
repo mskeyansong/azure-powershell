@@ -273,6 +273,17 @@ namespace Microsoft.Azure.Commands.Batch.Models
             jobOperations.DeleteJob(jobId, additionBehaviors);
         }
 
+        internal void DeleteJobThroughTrack2(BatchAccountContext context, string jobId, CancellationToken stopToken)
+        {
+            if (string.IsNullOrWhiteSpace(jobId))
+            {
+                throw new ArgumentNullException(nameof(jobId));
+            }
+
+            T2.BatchClient client = context.Track2Client;
+            Track2Errors.Call(() => client.DeleteJob(WaitUntil.Started, jobId, cancellationToken: stopToken));
+        }
+
         /// <summary>
         /// Enables the specified job.
         /// </summary>

@@ -73,7 +73,17 @@ namespace Microsoft.Azure.Commands.Batch
                 string.Format(Resources.RemoveNodeFileConfirm, filePath),
                 Resources.RemoveNodeFile,
                 filePath,
-                () => BatchClient.DeleteNodeFile(Recursive.IsPresent, parameters));
+                () =>
+                {
+                    if (parameters.FileById != null && this.UseTrack2())
+                    {
+                        BatchClient.DeleteNodeFileThroughTrack2(Recursive.IsPresent, parameters.FileById, this.StopToken);
+                    }
+                    else
+                    {
+                        BatchClient.DeleteNodeFile(Recursive.IsPresent, parameters);
+                    }
+                });
         }
     }
 }

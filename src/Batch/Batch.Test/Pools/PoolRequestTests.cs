@@ -1071,15 +1071,26 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
             Assert.Throws<ArgumentNullException>(() => run.Error.Values);
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void RemoveBatchPoolSendsTheDelete()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveBatchPoolSendsTheDelete(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("DELETE /pools/pool1", HttpStatusCode.Accepted);
 
-            service.Run(new RemoveBatchPoolCommand { Id = "pool1", Force = true });
+            List<object> output = service.Run(new RemoveBatchPoolCommand { Id = "pool1", Force = true });
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", "/pools/pool1");
+            service.AssertOnlyRequest("DELETE", "/pools/pool1");
+            Assert.Empty(output);
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void RemoveBatchPoolSendsNothingWithoutAYes()
+        {
+            FakeBatchService.AssertSendsNothingWithoutAYes(testOutput, force => new RemoveBatchPoolCommand { Id = "pool1", Force = force });
         }
 
         [Theory]
@@ -1089,6 +1100,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
         [InlineData("Enable-AzBatchAutoScale")]
         [InlineData("Disable-AzBatchAutoScale")]
         [InlineData("Test-AzBatchAutoScale")]
+        [InlineData("Remove-AzBatchPool")]
         public void AnErrorIsTheSameOnBothSdks(string name)
         {
             FakeBatchService.AssertSameError(testOutput, () => NewCmdlet(name));
@@ -1104,11 +1116,13 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
             new object[] { "Enable-AzBatchAutoScale", HttpStatusCode.OK, null },
             new object[] { "Disable-AzBatchAutoScale", HttpStatusCode.OK, null },
             new object[] { "Test-AzBatchAutoScale", HttpStatusCode.OK, "{\"timestamp\":\"2026-11-30T08:00:00Z\",\"results\":\"$TargetDedicatedNodes=2;\"}" },
+            new object[] { "Remove-AzBatchPool", HttpStatusCode.Accepted, null },
         };
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [MemberData(nameof(Actions))]
+        [InlineData("Remove-AzBatchPool", HttpStatusCode.Conflict, "{\"code\":\"PoolBeingDeleted\",\"message\":{\"lang\":\"en-US\",\"value\":\"The specified pool is being deleted.\"}}")]
         public void ARequestIsSentOnceMoreIfItsAnswerGotLost(string name, HttpStatusCode status, string answer)
         {
             FakeBatchService.AssertSameRetry(testOutput, () => NewCmdlet(name), status, answer);
@@ -1159,6 +1173,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Pools
                 case "Enable-AzBatchAutoScale": return new EnableBatchAutoScaleCommand { Id = "pool1", AutoScaleFormula = "$TargetDedicatedNodes=2;", AutoScaleEvaluationInterval = TimeSpan.FromMinutes(10) };
                 case "Disable-AzBatchAutoScale": return new DisableBatchAutoScaleCommand { Id = "pool1" };
                 case "Test-AzBatchAutoScale": return new TestBatchAutoScaleCommand { Id = "pool1", AutoScaleFormula = "$TargetDedicatedNodes=2;" };
+                case "Remove-AzBatchPool": return new RemoveBatchPoolCommand { Id = "pool1", Force = true };
                 default: throw new ArgumentException(name);
             }
         }
