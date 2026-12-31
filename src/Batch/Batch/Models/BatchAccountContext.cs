@@ -319,7 +319,7 @@ namespace Microsoft.Azure.Commands.Batch
         /// </summary>
         protected virtual Track2BatchClientOptions CreateTrack2ClientOptions()
         {
-            Track2BatchClientOptions options = new Track2BatchClientOptions(Track2BatchClientOptions.ServiceVersion.V2025_06_01);
+            Track2BatchClientOptions options = new Track2BatchClientOptions();
             options.Retry.Mode = RetryMode.Exponential;
             options.Retry.Delay = TimeSpan.FromSeconds(1);
             options.Retry.MaxRetries = 6;
