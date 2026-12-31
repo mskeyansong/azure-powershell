@@ -437,6 +437,19 @@ namespace Microsoft.Azure.Commands.Batch.Models
         }
 
         /// <summary>
+        /// Does the same as <see cref="TerminateTask"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet, with
+        /// the IDs of the job and the task.
+        /// </summary>
+        /// <param name="parameters">The parameters indicating which task to terminate.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void TerminateTaskThroughTrack2(TaskOperationParameters parameters, CancellationToken stopToken)
+        {
+            WriteVerbose(string.Format(Resources.TerminateTask, parameters.TaskId));
+            T2.BatchClient client = parameters.Track2Client;
+            Track2Errors.Call(() => client.TerminateTask(parameters.JobId, parameters.TaskId, cancellationToken: stopToken));
+        }
+
+        /// <summary>
         /// Lists the subtasks matching the specified filter options.
         /// </summary>
         /// <param name="options">The options to use when querying for subtasks.</param>
@@ -503,6 +516,19 @@ namespace Microsoft.Azure.Commands.Batch.Models
                 JobOperations jobOperations = parameters.Context.BatchOMClient.JobOperations;
                 jobOperations.ReactivateTask(parameters.JobId, parameters.TaskId, parameters.AdditionalBehaviors);
             }
+        }
+
+        /// <summary>
+        /// Does the same as <see cref="ReactivateTask"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet, with
+        /// the IDs of the job and the task.
+        /// </summary>
+        /// <param name="parameters">The parameters indicating which task to reactivate.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void ReactivateTaskThroughTrack2(TaskOperationParameters parameters, CancellationToken stopToken)
+        {
+            WriteVerbose(string.Format(Resources.ReactivateTask, parameters.TaskId));
+            T2.BatchClient client = parameters.Track2Client;
+            Track2Errors.Call(() => client.ReactivateTask(parameters.JobId, parameters.TaskId, cancellationToken: stopToken));
         }
     }
 }

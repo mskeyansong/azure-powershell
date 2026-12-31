@@ -292,6 +292,18 @@ namespace Microsoft.Azure.Commands.Batch.Models
             jobOperations.EnableJob(jobId, additionBehaviors);
         }
 
+        internal void EnableJobThroughTrack2(BatchAccountContext context, string jobId, CancellationToken stopToken)
+        {
+            if (string.IsNullOrWhiteSpace(jobId))
+            {
+                throw new ArgumentNullException(nameof(jobId));
+            }
+
+            WriteVerbose(string.Format(Resources.EnableJob, jobId));
+            T2.BatchClient client = context.Track2Client;
+            Track2Errors.Call(() => client.EnableJob(WaitUntil.Started, jobId, cancellationToken: stopToken));
+        }
+
         /// <summary>
         /// Disables the specified job.
         /// </summary>
@@ -339,6 +351,16 @@ namespace Microsoft.Azure.Commands.Batch.Models
             jobOperations.TerminateJob(jobId, parameters.TerminateReason, parameters.AdditionalBehaviors);
         }
 
+        internal void TerminateJobThroughTrack2(TerminateJobParameters parameters, CancellationToken stopToken)
+        {
+            string jobId = parameters.Job == null ? parameters.JobId : parameters.Job.Id;
+            WriteVerbose(string.Format(Resources.TerminateJob, jobId));
+            T2.BatchClient client = parameters.Context.Track2Client;
+            // No reason sends no body. An explicitly empty reason still sends a body.
+            T2.BatchJobTerminateOptions options = parameters.TerminateReason == null ? null :
+                new T2.BatchJobTerminateOptions { TerminationReason = parameters.TerminateReason };
+            Track2Errors.Call(() => client.TerminateJob(WaitUntil.Started, jobId, options, cancellationToken: stopToken));
+        }
 
         /// <summary>
         /// Lists the job prep and release status matching the specified filter options.

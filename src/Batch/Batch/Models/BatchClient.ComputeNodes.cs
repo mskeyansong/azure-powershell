@@ -187,6 +187,24 @@ namespace Microsoft.Azure.Commands.Batch.Models
             }
         }
 
+        /// <summary>
+        /// Does the same as <see cref="RebootComputeNode"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet. It
+        /// doesn't wait for the end of the reboot either.
+        /// </summary>
+        /// <param name="parameters">The parameters specifying the compute node to reboot and the reboot option.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void RebootComputeNodeThroughTrack2(RebootComputeNodeParameters parameters, CancellationToken stopToken)
+        {
+            ComputeNodeOperationParameters node = parameters.NodeById;
+            WriteVerbose(string.Format(Resources.RebootComputeNode, node.ComputeNodeId));
+            T2.BatchClient client = node.Track2Client;
+            // Without an option, the request has no body.
+            T2.BatchNodeRebootOptions options = parameters.RebootOption == null ? null : new T2.BatchNodeRebootOptions
+            {
+                NodeRebootKind = Track2Enums.ToTrack2OrNull<T2.BatchNodeRebootKind>(parameters.RebootOption),
+            };
+            Track2Errors.Call(() => client.RebootNode(WaitUntil.Started, node.PoolId, node.ComputeNodeId, options, cancellationToken: stopToken));
+        }
 
         /// <summary>
         /// Reinstalls the operating system on the specified compute node.
@@ -211,6 +229,25 @@ namespace Microsoft.Azure.Commands.Batch.Models
                 PoolOperations poolOperations = parameters.Context.BatchOMClient.PoolOperations;
                 poolOperations.Reimage(parameters.PoolId, parameters.ComputeNodeId, parameters.ReimageOption, parameters.AdditionalBehaviors);
             }
+        }
+
+        /// <summary>
+        /// Does the same as <see cref="ReimageComputeNode"/>, but through Track 2 (Azure.Compute.Batch) and only for the cmdlet. It
+        /// doesn't wait for the end of the reimage either.
+        /// </summary>
+        /// <param name="parameters">The parameters specifying the compute node to reimage and the reimage option.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void ReimageComputeNodeThroughTrack2(ReimageComputeNodeParameters parameters, CancellationToken stopToken)
+        {
+            ComputeNodeOperationParameters node = parameters.NodeById;
+            WriteVerbose(string.Format(Resources.ReimageComputeNode, node.ComputeNodeId));
+            T2.BatchClient client = node.Track2Client;
+            // Without an option, the request has no body.
+            T2.BatchNodeReimageOptions options = parameters.ReimageOption == null ? null : new T2.BatchNodeReimageOptions
+            {
+                NodeReimageOption = Track2Enums.ToTrack2OrNull<T2.BatchNodeReimageOption>(parameters.ReimageOption),
+            };
+            Track2Errors.Call(() => client.ReimageNode(WaitUntil.Started, node.PoolId, node.ComputeNodeId, options, cancellationToken: stopToken));
         }
 
         /// <summary>
@@ -239,6 +276,20 @@ namespace Microsoft.Azure.Commands.Batch.Models
         }
 
         /// <summary>
+        /// Does the same as <see cref="EnableComputeNodeScheduling"/>, but through Track 2 (Azure.Compute.Batch) and only for the
+        /// cmdlet.
+        /// </summary>
+        /// <param name="parameters">The parameters specifying the compute node.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void EnableComputeNodeSchedulingThroughTrack2(ComputeNodeOperationParameters parameters, CancellationToken stopToken)
+        {
+            ComputeNodeOperationParameters node = parameters.NodeById;
+            WriteVerbose(string.Format(Resources.EnableComputeNodeScheduling, node.ComputeNodeId));
+            T2.BatchClient client = node.Track2Client;
+            Track2Errors.Call(() => client.EnableNodeScheduling(node.PoolId, node.ComputeNodeId, cancellationToken: stopToken));
+        }
+
+        /// <summary>
         /// Disables task scheduling on the specified compute node.
         /// </summary>
         /// <param name="parameters">The parameters specifying the compute node.</param>
@@ -262,6 +313,25 @@ namespace Microsoft.Azure.Commands.Batch.Models
                 poolOperations.DisableComputeNodeScheduling(parameters.PoolId, parameters.ComputeNodeId, parameters.DisableSchedulingOption,
                     parameters.AdditionalBehaviors);
             }
+        }
+
+        /// <summary>
+        /// Does the same as <see cref="DisableComputeNodeScheduling"/>, but through Track 2 (Azure.Compute.Batch) and only for the
+        /// cmdlet.
+        /// </summary>
+        /// <param name="parameters">The parameters specifying the compute node.</param>
+        /// <param name="stopToken">Ends the call when the cmdlet is stopped.</param>
+        internal void DisableComputeNodeSchedulingThroughTrack2(DisableComputeNodeSchedulingParameters parameters, CancellationToken stopToken)
+        {
+            ComputeNodeOperationParameters node = parameters.NodeById;
+            WriteVerbose(string.Format(Resources.DisableComputeNodeScheduling, node.ComputeNodeId));
+            T2.BatchClient client = node.Track2Client;
+            // Without an option, the request has no body.
+            T2.BatchNodeDisableSchedulingOptions options = parameters.DisableSchedulingOption == null ? null : new T2.BatchNodeDisableSchedulingOptions
+            {
+                NodeDisableSchedulingOption = Track2Enums.ToTrack2OrNull<T2.BatchNodeDisableSchedulingOption>(parameters.DisableSchedulingOption),
+            };
+            Track2Errors.Call(() => client.DisableNodeScheduling(node.PoolId, node.ComputeNodeId, options, cancellationToken: stopToken));
         }
 
         /// <summary>
