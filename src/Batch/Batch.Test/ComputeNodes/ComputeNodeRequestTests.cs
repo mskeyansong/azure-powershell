@@ -60,36 +60,46 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(ComputeNodeRebootOption.Requeue, "requeue")]
-        [InlineData(ComputeNodeRebootOption.Terminate, "terminate")]
-        [InlineData(ComputeNodeRebootOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeRebootOption.RetainedData, "retaineddata")]
-        [InlineData(null, null)]
-        public void RestartBatchComputeNodeSendsEachRebootOption(ComputeNodeRebootOption? option, string sent)
+        [InlineData(ComputeNodeRebootOption.Requeue, "requeue", false)]
+        [InlineData(ComputeNodeRebootOption.Requeue, "requeue", true)]
+        [InlineData(ComputeNodeRebootOption.Terminate, "terminate", false)]
+        [InlineData(ComputeNodeRebootOption.Terminate, "terminate", true)]
+        [InlineData(ComputeNodeRebootOption.TaskCompletion, "taskcompletion", false)]
+        [InlineData(ComputeNodeRebootOption.TaskCompletion, "taskcompletion", true)]
+        [InlineData(ComputeNodeRebootOption.RetainedData, "retaineddata", false)]
+        [InlineData(ComputeNodeRebootOption.RetainedData, "retaineddata", true)]
+        [InlineData(null, null, false)]
+        [InlineData(null, null, true)]
+        public void RestartBatchComputeNodeSendsEachRebootOption(ComputeNodeRebootOption? option, string sent, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/nodes/node1/reboot", HttpStatusCode.Accepted);
 
-            service.Run(new RestartBatchComputeNodeCommand { PoolId = "pool1", Id = "node1", RebootOption = option });
+            Assert.Empty(service.Run(new RestartBatchComputeNodeCommand { PoolId = "pool1", Id = "node1", RebootOption = option }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/nodes/node1/reboot",
-                body: sent == null ? null : "{ 'nodeRebootOption': '" + sent + "' }");
+            service.AssertOnlyRequest("POST", "/pools/pool1/nodes/node1/reboot", body: sent == null ? null : "{ 'nodeRebootOption': '" + sent + "' }");
         }
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(ComputeNodeReimageOption.Requeue, "requeue")]
-        [InlineData(ComputeNodeReimageOption.Terminate, "terminate")]
-        [InlineData(ComputeNodeReimageOption.TaskCompletion, "taskcompletion")]
-        [InlineData(ComputeNodeReimageOption.RetainedData, "retaineddata")]
-        [InlineData(null, null)]
-        public void ResetBatchComputeNodeSendsEachReimageOption(ComputeNodeReimageOption? option, string sent)
+        [InlineData(ComputeNodeReimageOption.Requeue, "requeue", false)]
+        [InlineData(ComputeNodeReimageOption.Requeue, "requeue", true)]
+        [InlineData(ComputeNodeReimageOption.Terminate, "terminate", false)]
+        [InlineData(ComputeNodeReimageOption.Terminate, "terminate", true)]
+        [InlineData(ComputeNodeReimageOption.TaskCompletion, "taskcompletion", false)]
+        [InlineData(ComputeNodeReimageOption.TaskCompletion, "taskcompletion", true)]
+        [InlineData(ComputeNodeReimageOption.RetainedData, "retaineddata", false)]
+        [InlineData(ComputeNodeReimageOption.RetainedData, "retaineddata", true)]
+        [InlineData(null, null, false)]
+        [InlineData(null, null, true)]
+        public void ResetBatchComputeNodeSendsEachReimageOption(ComputeNodeReimageOption? option, string sent, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/nodes/node1/reimage", HttpStatusCode.Accepted);
 
-            service.Run(new ResetBatchComputeNodeCommand { PoolId = "pool1", Id = "node1", ReimageOption = option });
+            Assert.Empty(service.Run(new ResetBatchComputeNodeCommand { PoolId = "pool1", Id = "node1", ReimageOption = option }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/nodes/node1/reimage",
-                body: sent == null ? null : "{ 'nodeReimageOption': '" + sent + "' }");
+            service.AssertOnlyRequest("POST", "/pools/pool1/nodes/node1/reimage", body: sent == null ? null : "{ 'nodeReimageOption': '" + sent + "' }");
         }
 
         [Theory]
@@ -108,7 +118,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
 
             Assert.Collection(service.Requests,
                 r => FakeBatchService.AssertSent(r, "GET", "/pools/pool1/nodes/node1", apiVersion: ApiVersion(onTrack2)),
-                r => FakeBatchService.AssertSent(r, "POST", "/pools/pool1/nodes/node1/reimage", body: "{ 'nodeReimageOption': 'taskcompletion' }", apiVersion: FakeBatchService.Track1ApiVersion));
+                r => FakeBatchService.AssertSent(r, "POST", "/pools/pool1/nodes/node1/reimage", body: "{ 'nodeReimageOption': 'taskcompletion' }", apiVersion: ApiVersion(onTrack2)));
         }
 
         [Theory]
@@ -206,6 +216,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData("Disable-AzBatchComputeNodeScheduling", "DisableSchedulingOption", "POST /pools/pool1/nodes/node1/disablescheduling", HttpStatusCode.OK, "nodeDisableSchedulingOption")]
+        [InlineData("Restart-AzBatchComputeNode", "RebootOption", "POST /pools/pool1/nodes/node1/reboot", HttpStatusCode.Accepted, "nodeRebootOption")]
+        [InlineData("Reset-AzBatchComputeNode", "ReimageOption", "POST /pools/pool1/nodes/node1/reimage", HttpStatusCode.Accepted, "nodeReimageOption")]
         [InlineData("Remove-AzBatchComputeNode", "DeallocationOption", "POST /pools/pool1/removenodes", HttpStatusCode.Accepted, "nodeDeallocationOption")]
         public void AnOptionWithoutANameGoesOutAsItsNumberThroughTrack1(string name, string parameter, string request, HttpStatusCode status, string property)
         {
@@ -257,29 +270,37 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(DisableComputeNodeSchedulingOption.Requeue, "requeue")]
-        [InlineData(DisableComputeNodeSchedulingOption.Terminate, "terminate")]
-        [InlineData(DisableComputeNodeSchedulingOption.TaskCompletion, "taskcompletion")]
-        [InlineData(null, null)]
-        public void DisableBatchComputeNodeSchedulingSendsEachOption(DisableComputeNodeSchedulingOption? option, string sent)
+        [InlineData(DisableComputeNodeSchedulingOption.Requeue, "requeue", false)]
+        [InlineData(DisableComputeNodeSchedulingOption.Requeue, "requeue", true)]
+        [InlineData(DisableComputeNodeSchedulingOption.Terminate, "terminate", false)]
+        [InlineData(DisableComputeNodeSchedulingOption.Terminate, "terminate", true)]
+        [InlineData(DisableComputeNodeSchedulingOption.TaskCompletion, "taskcompletion", false)]
+        [InlineData(DisableComputeNodeSchedulingOption.TaskCompletion, "taskcompletion", true)]
+        [InlineData(null, null, false)]
+        [InlineData(null, null, true)]
+        public void DisableBatchComputeNodeSchedulingSendsEachOption(DisableComputeNodeSchedulingOption? option, string sent, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/nodes/node1/disablescheduling", HttpStatusCode.OK);
 
-            service.Run(new DisableBatchComputeNodeSchedulingCommand { PoolId = "pool1", Id = "node1", DisableSchedulingOption = option });
+            Assert.Empty(service.Run(new DisableBatchComputeNodeSchedulingCommand { PoolId = "pool1", Id = "node1", DisableSchedulingOption = option }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/nodes/node1/disablescheduling",
+            service.AssertOnlyRequest("POST", "/pools/pool1/nodes/node1/disablescheduling",
                 body: sent == null ? null : "{ 'nodeDisableSchedulingOption': '" + sent + "' }");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void EnableBatchComputeNodeSchedulingSendsTheEnable()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchComputeNodeSchedulingSendsTheEnable(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /pools/pool1/nodes/node1/enablescheduling", HttpStatusCode.OK);
 
-            service.Run(new EnableBatchComputeNodeSchedulingCommand { PoolId = "pool1", Id = "node1" });
+            Assert.Empty(service.Run(new EnableBatchComputeNodeSchedulingCommand { PoolId = "pool1", Id = "node1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/pools/pool1/nodes/node1/enablescheduling");
+            service.AssertOnlyRequest("POST", "/pools/pool1/nodes/node1/enablescheduling");
         }
 
         [Theory]
@@ -665,6 +686,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Get-AzBatchRemoteLoginSetting", "GET /pools/pool1/nodes/node1/remoteloginsettings", HttpStatusCode.OK)]
         [InlineData("New-AzBatchComputeNodeUser", "POST /pools/pool1/nodes/node1/users", HttpStatusCode.Created)]
+        [InlineData("Enable-AzBatchComputeNodeScheduling", "POST /pools/pool1/nodes/node1/enablescheduling", HttpStatusCode.OK)]
+        [InlineData("Disable-AzBatchComputeNodeScheduling", "POST /pools/pool1/nodes/node1/disablescheduling", HttpStatusCode.OK)]
+        [InlineData("Restart-AzBatchComputeNode", "POST /pools/pool1/nodes/node1/reboot", HttpStatusCode.Accepted)]
+        [InlineData("Reset-AzBatchComputeNode", "POST /pools/pool1/nodes/node1/reimage", HttpStatusCode.Accepted)]
         [InlineData("Remove-AzBatchComputeNode", "POST /pools/pool1/removenodes", HttpStatusCode.Accepted)]
         [InlineData("Start-AzBatchComputeNodeServiceLogUpload", "POST /pools/pool1/nodes/node1/uploadbatchservicelogs", HttpStatusCode.OK)]
         public void EachNodeGoesToItsOwnAccountThroughTheSdkThatReadIt(string name, string request, HttpStatusCode status)
@@ -723,6 +748,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Get-AzBatchRemoteLoginSetting")]
         [InlineData("New-AzBatchComputeNodeUser")]
+        [InlineData("Enable-AzBatchComputeNodeScheduling")]
+        [InlineData("Disable-AzBatchComputeNodeScheduling")]
+        [InlineData("Restart-AzBatchComputeNode")]
+        [InlineData("Reset-AzBatchComputeNode")]
         [InlineData("Remove-AzBatchComputeNode")]
         [InlineData("Start-AzBatchComputeNodeServiceLogUpload")]
         public void NothingIsSentForANodeReadBeforeAKeySwitch(string name)
@@ -783,6 +812,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [InlineData("Get-AzBatchComputeNodeExtension -Name")]
         [InlineData("New-AzBatchComputeNodeUser")]
         [InlineData("Set-AzBatchComputeNodeUser")]
+        [InlineData("Enable-AzBatchComputeNodeScheduling")]
+        [InlineData("Disable-AzBatchComputeNodeScheduling")]
+        [InlineData("Restart-AzBatchComputeNode")]
+        [InlineData("Reset-AzBatchComputeNode")]
         [InlineData("Start-AzBatchComputeNodeServiceLogUpload")]
         public void AnErrorIsTheSameOnBothSdks(string name)
         {
@@ -793,6 +826,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("New-AzBatchComputeNodeUser", HttpStatusCode.Created, null)]
         [InlineData("Set-AzBatchComputeNodeUser", HttpStatusCode.OK, null)]
+        [InlineData("Enable-AzBatchComputeNodeScheduling", HttpStatusCode.OK, null)]
+        [InlineData("Disable-AzBatchComputeNodeScheduling", HttpStatusCode.OK, null)]
+        [InlineData("Restart-AzBatchComputeNode", HttpStatusCode.Accepted, null)]
+        [InlineData("Reset-AzBatchComputeNode", HttpStatusCode.Accepted, null)]
         [InlineData("Remove-AzBatchComputeNode", HttpStatusCode.Accepted, null)]
         [InlineData("Start-AzBatchComputeNodeServiceLogUpload", HttpStatusCode.OK, "{\"virtualDirectoryName\":\"pool1/node1/1\",\"numberOfFilesUploaded\":3}")]
         public void ARequestIsSentOnceMoreIfItsAnswerGotLost(string name, HttpStatusCode status, string answer)
@@ -844,6 +881,20 @@ namespace Microsoft.Azure.Commands.Batch.Test.ComputeNodes
                         Password = "not-a-real-password".ConvertToSecureString(),
                         ExpiryTime = time,
                     };
+                case "Enable-AzBatchComputeNodeScheduling":
+                    return new EnableBatchComputeNodeSchedulingCommand { PoolId = poolId, Id = nodeId, ComputeNode = node };
+                case "Disable-AzBatchComputeNodeScheduling":
+                    return new DisableBatchComputeNodeSchedulingCommand
+                    {
+                        PoolId = poolId,
+                        Id = nodeId,
+                        ComputeNode = node,
+                        DisableSchedulingOption = DisableComputeNodeSchedulingOption.TaskCompletion,
+                    };
+                case "Restart-AzBatchComputeNode":
+                    return new RestartBatchComputeNodeCommand { PoolId = poolId, Id = nodeId, ComputeNode = node, RebootOption = ComputeNodeRebootOption.Terminate };
+                case "Reset-AzBatchComputeNode":
+                    return new ResetBatchComputeNodeCommand { PoolId = poolId, Id = nodeId, ComputeNode = node, ReimageOption = ComputeNodeReimageOption.TaskCompletion };
                 case "Remove-AzBatchComputeNode":
                 case "Remove-AzBatchComputeNode -Force":
                     return new RemoveBatchComputeNodeCommand

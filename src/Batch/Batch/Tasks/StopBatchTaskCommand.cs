@@ -40,7 +40,14 @@ namespace Microsoft.Azure.Commands.Batch
         {
             TaskOperationParameters parameters = new TaskOperationParameters(this.BatchContext, this.JobId,
                 this.Id, this.Task, this.AdditionalBehaviors);
-            BatchClient.TerminateTask(parameters);
+            if (parameters.TaskById != null && this.UseTrack2())
+            {
+                BatchClient.TerminateTaskThroughTrack2(parameters.TaskById, this.StopToken);
+            }
+            else
+            {
+                BatchClient.TerminateTask(parameters);
+            }
         }
     }
 }

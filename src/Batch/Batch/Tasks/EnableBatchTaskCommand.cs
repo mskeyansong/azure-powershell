@@ -43,7 +43,14 @@ namespace Microsoft.Azure.Commands.Batch
 
             if (ShouldProcess(Constants.AzureBatchTask))
             {
-                this.BatchClient.ReactivateTask(parameters);
+                if (parameters.TaskById != null && this.UseTrack2())
+                {
+                    this.BatchClient.ReactivateTaskThroughTrack2(parameters.TaskById, this.StopToken);
+                }
+                else
+                {
+                    this.BatchClient.ReactivateTask(parameters);
+                }
             }            
         }
     }

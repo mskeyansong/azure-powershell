@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Threading;
 using T1P = Microsoft.Azure.Batch.Protocol.Models;
 using T2 = Azure.Compute.Batch;
+using WaitUntil = Azure.WaitUntil;
 
 namespace Microsoft.Azure.Commands.Batch.Models
 {
@@ -263,6 +264,39 @@ namespace Microsoft.Azure.Commands.Batch.Models
 
             JobScheduleOperations jobScheduleOperations = context.BatchOMClient.JobScheduleOperations;
             jobScheduleOperations.TerminateJobSchedule(jobScheduleId, additionBehaviors);
+        }
+
+        internal void EnableJobScheduleThroughTrack2(BatchAccountContext context, string jobScheduleId, CancellationToken stopToken)
+        {
+            T2.BatchClient client = JobScheduleActionClient(context, jobScheduleId, Resources.EnableJobSchedule);
+            Track2Errors.Call(() => client.EnableJobSchedule(jobScheduleId, cancellationToken: stopToken));
+        }
+
+        internal void DisableJobScheduleThroughTrack2(BatchAccountContext context, string jobScheduleId, CancellationToken stopToken)
+        {
+            T2.BatchClient client = JobScheduleActionClient(context, jobScheduleId, Resources.DisableJobSchedule);
+            Track2Errors.Call(() => client.DisableJobSchedule(jobScheduleId, cancellationToken: stopToken));
+        }
+
+        internal void TerminateJobScheduleThroughTrack2(BatchAccountContext context, string jobScheduleId, CancellationToken stopToken)
+        {
+            T2.BatchClient client = JobScheduleActionClient(context, jobScheduleId, Resources.TerminateJobSchedule);
+            Track2Errors.Call(() => client.TerminateJobSchedule(WaitUntil.Started, jobScheduleId, cancellationToken: stopToken));
+        }
+
+        private T2.BatchClient JobScheduleActionClient(BatchAccountContext context, string jobScheduleId, string verboseMessage)
+        {
+            if (string.IsNullOrWhiteSpace(jobScheduleId))
+            {
+                throw new ArgumentNullException(nameof(jobScheduleId));
+            }
+
+            if (verboseMessage != null)
+            {
+                WriteVerbose(string.Format(verboseMessage, jobScheduleId));
+            }
+
+            return context.Track2Client;
         }
     }
 }

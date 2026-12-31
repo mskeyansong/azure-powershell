@@ -16,7 +16,6 @@ using Microsoft.Azure.Batch;
 using Microsoft.Azure.Batch.Common;
 using Microsoft.Azure.Commands.Batch.Models;
 using Microsoft.Azure.Commands.Batch.Test.Track2;
-using Microsoft.Azure.Commands.Batch.Track2;
 using Microsoft.WindowsAzure.Commands.ScenarioTest;
 using Microsoft.WindowsAzure.Commands.Test.Utilities.Common;
 using Moq;
@@ -494,7 +493,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/tasks",
                     body: @"{ 'id': '4', 'commandLine': 'echo done', 'dependsOn': {
                         'taskIds': [ '1' ], 'taskIdRanges': [ { 'start': 2, 'end': 3 } ] } }"));
-            Assert.All(service.Requests.Skip(1), service.AssertApiVersion);
+            Assert.All(service.Requests, service.AssertApiVersion);
         }
 
         [Theory]
@@ -857,15 +856,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                         body: string.IsNullOrEmpty(request1.Body) ? null : request1.Body,
                         query: FakeBatchService.Query(request1).Where(parameter => parameter.Key != "api-version"));
                     track1.AssertApiVersion(request1);
-                    // A job used as input can be read by either SDK.
-                    if (FakeBatchService.Path(request2) == "/jobs/job1" && !FakeBatchService.IsFromTrack2(request2))
-                    {
-                        track1.AssertApiVersion(request2);
-                    }
-                    else
-                    {
-                        track2.AssertApiVersion(request2);
-                    }
+                    track2.AssertApiVersion(request2);
                 }
             }
         }
@@ -1138,30 +1129,36 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void StopBatchTaskSendsTheTerminate(bool readFromTheService)
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void StopBatchTaskSendsTheTerminate(bool readFromTheService, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler
                 .On("GET /jobs/job1/tasks/task1", HttpStatusCode.OK, TaskFromTheService())
                 .On("POST /jobs/job1/tasks/task1/terminate", HttpStatusCode.NoContent);
 
-            service.Run(readFromTheService ? new StopBatchTaskCommand { Task = GetTask() } : new StopBatchTaskCommand { JobId = "job1", Id = "task1" });
+            Assert.Empty(service.Run(readFromTheService ? new StopBatchTaskCommand { Task = GetTask() } : new StopBatchTaskCommand { JobId = "job1", Id = "task1" }));
 
             AssertSentAfterReading(readFromTheService, "POST", "/jobs/job1/tasks/task1/terminate");
         }
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void EnableBatchTaskSendsTheReactivate(bool readFromTheService)
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void EnableBatchTaskSendsTheReactivate(bool readFromTheService, bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler
                 .On("GET /jobs/job1/tasks/task1", HttpStatusCode.OK, TaskFromTheService())
                 .On("POST /jobs/job1/tasks/task1/reactivate", HttpStatusCode.NoContent);
 
-            service.Run(readFromTheService ? new EnableBatchTaskCommand { Task = GetTask() } : new EnableBatchTaskCommand { JobId = "job1", Id = "task1" });
+            Assert.Empty(service.Run(readFromTheService ? new EnableBatchTaskCommand { Task = GetTask() } : new EnableBatchTaskCommand { JobId = "job1", Id = "task1" }));
 
             AssertSentAfterReading(readFromTheService, "POST", "/jobs/job1/tasks/task1/reactivate");
         }
@@ -1181,6 +1178,37 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 : new RemoveBatchTaskCommand { JobId = "job1", Id = "task1", Force = true });
 
             AssertSentAfterReading(readFromTheService, "DELETE", "/jobs/job1/tasks/task1");
+        }
+
+        [Theory]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData("Enable-AzBatchTask", HttpStatusCode.NoContent)]
+        [InlineData("Stop-AzBatchTask", HttpStatusCode.NoContent)]
+        public void ATaskActionTriesAgainAfterALostAnswer(string name, HttpStatusCode answer)
+        {
+            FakeBatchService.AssertSameRetry(testOutput, () => NewCmdlet(name), answer);
+        }
+
+        [Theory]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchTaskSendsNothingWithWhatIf(bool onTrack2)
+        {
+            service.Context.OnTrack2 = onTrack2;
+            BatchObjectModelCmdletBase cmdlet = NewCmdlet("Enable-AzBatchTask");
+            cmdlet.BatchContext = service.Context;
+            cmdlet.BatchClient = new Models.BatchClient();
+            // Enable has no -Force or ShouldContinue. Only ShouldProcess answers no, as with -WhatIf.
+            Mock<ICommandRuntime> commandRuntime = new Mock<ICommandRuntime>();
+            cmdlet.CommandRuntime = commandRuntime.Object;
+
+            cmdlet.ExecuteCmdlet();
+
+            commandRuntime.Verify(r => r.ShouldProcess(It.IsAny<string>()), Times.Once());
+            Assert.Empty(service.Requests);
+            Assert.Null(CreatedClients.Track1(service.Context));
+            Assert.Null(CreatedClients.Track2(service.Context));
         }
 
         [Theory]
@@ -1288,9 +1316,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                     r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/tasks", body: "{ 'id': 'task1', 'commandLine': 'run.sh' }"),
                     r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1/tasks",
                         query: new Dictionary<string, string> { { "$filter", "state eq 'active'" }, { "$select", "id" } }),
-                    // Stop-AzBatchTask still uses the Track 1 task inside.
-                    r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/tasks/task1/terminate", apiVersion: FakeBatchService.Track1ApiVersion));
-                Assert.All(other.Requests.Skip(1).Take(2), other.AssertApiVersion);
+                    r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/tasks/task1/terminate"));
+                Assert.All(other.Requests, other.AssertApiVersion);
             }
         }
 
@@ -1334,6 +1361,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
 
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData("Stop-AzBatchTask", false)]
+        [InlineData("Stop-AzBatchTask", true)]
         [InlineData("Set-AzBatchTask", false)]
         [InlineData("Set-AzBatchTask", true)]
         public void ATaskReadWithoutItsIdFailsAsBefore(string name, bool onTrack2)
@@ -1370,7 +1399,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 Assert.Collection(other.Requests,
                     other.AssertApiVersion,
                     r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1/tasks/task1/files",
-                        query: new Dictionary<string, string> { { "recursive", "false" } }, apiVersion: ApiVersion(FakeBatchService.IsFromTrack2(r))),
+                        query: new Dictionary<string, string> { { "recursive", "false" } }, apiVersion: FakeBatchService.Track2ApiVersion),
                     r => FakeBatchService.AssertSent(r, "POST", "/jobs/job1/tasks/task1/terminate", apiVersion: FakeBatchService.Track1ApiVersion));
             }
         }
@@ -1426,7 +1455,7 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1"),
                 r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1/taskcounts"),
                 r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1/taskcounts"));
-            Assert.All(service.Requests.Skip(1), service.AssertApiVersion);
+            Assert.All(service.Requests, service.AssertApiVersion);
             Assert.Equal((1, 2, 7, 4, 3), (counts.Active, counts.Running, counts.Completed, counts.Succeeded, counts.Failed));
             Assert.Equal((10, 20, 70, 40, 30), (slots.Active, slots.Running, slots.Completed, slots.Succeeded, slots.Failed));
         }
@@ -1500,6 +1529,10 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Get-AzBatchSubtask", "GET", "/subtasksinfo", HttpStatusCode.OK, false)]
         [InlineData("Get-AzBatchSubtask", "GET", "/subtasksinfo", HttpStatusCode.OK, true)]
+        [InlineData("Enable-AzBatchTask", "POST", "/reactivate", HttpStatusCode.NoContent, false)]
+        [InlineData("Enable-AzBatchTask", "POST", "/reactivate", HttpStatusCode.NoContent, true)]
+        [InlineData("Stop-AzBatchTask", "POST", "/terminate", HttpStatusCode.NoContent, false)]
+        [InlineData("Stop-AzBatchTask", "POST", "/terminate", HttpStatusCode.NoContent, true)]
         [InlineData("Set-AzBatchTask", "PUT", "", HttpStatusCode.OK, false)]
         [InlineData("Set-AzBatchTask", "PUT", "", HttpStatusCode.OK, true)]
         public void ATaskStaysOnItsSdkAndInItsAccount(string name, string method, string path, HttpStatusCode answer, bool readThroughTrack2)
@@ -1525,6 +1558,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData("Get-AzBatchSubtask")]
+        [InlineData("Enable-AzBatchTask")]
+        [InlineData("Stop-AzBatchTask")]
         [InlineData("Set-AzBatchTask")]
         public void NothingIsSentForATaskReadBeforeAKeySwitch(string name)
         {
@@ -1540,6 +1575,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
         [InlineData("Get-AzBatchTaskCount")]
         [InlineData("Get-AzBatchTaskSlotCount")]
         [InlineData("Get-AzBatchSubtask")]
+        [InlineData("Enable-AzBatchTask")]
+        [InlineData("Stop-AzBatchTask")]
         [InlineData("New-AzBatchTask")]
         [InlineData("Get-AzBatchTask")]
         [InlineData("Get-AzBatchTask -Id")]
@@ -1560,6 +1597,8 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 case "Get-AzBatchTaskCount": return new GetBatchTaskCountCommand { JobId = jobId };
                 case "Get-AzBatchTaskSlotCount": return new GetBatchTaskSlotCountCommand { JobId = jobId };
                 case "Get-AzBatchSubtask": return new GetBatchSubtaskCommand { JobId = jobId, TaskId = taskId, Task = task };
+                case "Enable-AzBatchTask": return new EnableBatchTaskCommand { JobId = jobId, Id = taskId, Task = task };
+                case "Stop-AzBatchTask": return new StopBatchTaskCommand { JobId = jobId, Id = taskId, Task = task };
                 case "Set-AzBatchTask": return new SetBatchTaskCommand { Task = task };
                 case "Get-AzBatchTask": return new GetBatchTaskCommand { JobId = jobId, Filter = "state eq 'active'" };
                 case "Get-AzBatchTask -Id": return new GetBatchTaskCommand { JobId = jobId, Id = taskId };
@@ -1854,14 +1893,9 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
             return Assert.IsType<PSCloudTask>(Assert.Single((from ?? service).Run(new GetBatchTaskCommand { JobId = "job1", Id = "task1", Select = select })));
         }
 
-        // Exercise the task's choice of SDK independently of how the job was read. Never repair a missing owner on a Track 2 read.
         private PSCloudJob GetJob(FakeBatchService from = null)
         {
-            from = from ?? service;
-            PSCloudJob job = Assert.IsType<PSCloudJob>(Assert.Single(from.Run(new GetBatchJobCommand { Id = "job1" })));
-            RecordedRequest read = from.Requests.Last();
-            FakeBatchService.AssertSent(read, "GET", "/jobs/job1", apiVersion: FakeBatchService.Track1ApiVersion);
-            return from.Context.OnTrack2 && !FakeBatchService.IsFromTrack2(read) ? new PSCloudJob(job.omObject, new Track2Owner(from.Context)) : job;
+            return Assert.IsType<PSCloudJob>(Assert.Single((from ?? service).Run(new GetBatchJobCommand { Id = "job1" })));
         }
 
         private PSCloudJob ReadJob(FakeBatchService from)
@@ -1904,10 +1938,11 @@ namespace Microsoft.Azure.Commands.Batch.Test.Tasks
                 Assert.Collection(service.Requests,
                     r => FakeBatchService.AssertSent(r, "GET", "/jobs/job1/tasks/task1"),
                     r => FakeBatchService.AssertSent(r, method, path));
+                Assert.All(service.Requests, service.AssertApiVersion);
             }
             else
             {
-                FakeBatchService.AssertSent(Assert.Single(service.Requests), method, path);
+                service.AssertOnlyRequest(method, path);
             }
         }
 

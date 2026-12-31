@@ -511,6 +511,48 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             }
         }
 
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void ScheduleIdConsumersUseTheContextButASelectedSaveKeepsItsClientAndLegacyPool()
+        {
+            const string select = "id,schedule,jobSpecification";
+            const string spec = @"{ 'poolInfo': { 'autoPoolSpecification': {
+                'poolLifetimeOption': 'jobschedule', 'pool': {
+                    'vmSize': 'standard_d2s_v3', 'certificateReferences': [], 'targetNodeCommunicationMode': 'simplified',
+                    'resourceTags': { 'team': 'batch' }
+                }
+            } } }";
+            service.Context.OnTrack2 = true;
+            service.Handler
+                .On("GET /jobschedules/schedule1", HttpStatusCode.OK, FakeBatchService.Json(@"{
+                    'id': 'schedule1', 'schedule': { 'recurrenceInterval': 'P1D' }, 'jobSpecification': " + spec + " }"))
+                .On("PUT /jobschedules/schedule1", HttpStatusCode.OK);
+            var schedule = Assert.IsType<PSCloudJobSchedule>(Assert.Single(service.Run(new GetBatchJobScheduleCommand { Id = "schedule1", Select = select })));
+
+            using (var other = new FakeBatchService(testOutput, onTrack2: true))
+            {
+                other.Handler.On("GET /jobschedules/schedule1/jobs", HttpStatusCode.OK, FakeBatchService.Json("{ 'value': [] }"))
+                    .On("POST /jobschedules/schedule1/disable", HttpStatusCode.NoContent);
+                Assert.Empty(other.Run(new GetBatchJobCommand { JobSchedule = schedule }));
+                Assert.Empty(other.Run(new DisableBatchJobScheduleCommand { Id = schedule.Id }));
+                schedule.Schedule.RecurrenceInterval = TimeSpan.FromHours(12);
+                Assert.Empty(other.Run(new SetBatchJobScheduleCommand { JobSchedule = schedule }));
+
+                Assert.Collection(other.Requests,
+                    r => FakeBatchService.AssertSent(r, "GET", "/jobschedules/schedule1/jobs", apiVersion: FakeBatchService.Track1ApiVersion),
+                    r => FakeBatchService.AssertSent(r, "POST", "/jobschedules/schedule1/disable", apiVersion: FakeBatchService.Track2ApiVersion));
+                Assert.All(other.Requests, other.AssertApiVersion);
+            }
+
+            // As today: metadata wasn't selected and is still omitted from the replacement.
+            Assert.Collection(service.Requests,
+                r => FakeBatchService.AssertSent(r, "GET", "/jobschedules/schedule1", apiVersion: FakeBatchService.Track1ApiVersion,
+                    query: new Dictionary<string, string> { { "$select", select } }),
+                r => FakeBatchService.AssertSent(r, "PUT", "/jobschedules/schedule1", apiVersion: FakeBatchService.Track1ApiVersion,
+                    body: "{ 'schedule': { 'recurrenceInterval': 'PT12H' }, 'jobSpecification': " + spec + " }"));
+            Assert.All(service.Requests, service.AssertApiVersion);
+        }
+
         [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
         [InlineData(false)]
@@ -667,37 +709,62 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             Assert.All(service.Requests, service.AssertApiVersion);
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void StopBatchJobScheduleSendsTheTerminate()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StopBatchJobScheduleSendsTheTerminate(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobschedules/schedule1/terminate", HttpStatusCode.Accepted);
 
-            service.Run(new StopBatchJobScheduleCommand { Id = "schedule1" });
+            Assert.Empty(service.Run(new StopBatchJobScheduleCommand { Id = "schedule1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobschedules/schedule1/terminate");
+            service.AssertOnlyRequest("POST", "/jobschedules/schedule1/terminate");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void DisableBatchJobScheduleSendsTheDisable()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DisableBatchJobScheduleSendsTheDisable(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobschedules/schedule1/disable", HttpStatusCode.NoContent);
 
-            service.Run(new DisableBatchJobScheduleCommand { Id = "schedule1" });
+            Assert.Empty(service.Run(new DisableBatchJobScheduleCommand { Id = "schedule1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobschedules/schedule1/disable");
+            service.AssertOnlyRequest("POST", "/jobschedules/schedule1/disable");
         }
 
-        [Fact]
+        [Theory]
         [Trait(Category.AcceptanceType, Category.CheckIn)]
-        public void EnableBatchJobScheduleSendsTheEnable()
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchJobScheduleSendsTheEnable(bool onTrack2)
         {
+            service.Context.OnTrack2 = onTrack2;
             service.Handler.On("POST /jobschedules/schedule1/enable", HttpStatusCode.NoContent);
 
-            service.Run(new EnableBatchJobScheduleCommand { Id = "schedule1" });
+            Assert.Empty(service.Run(new EnableBatchJobScheduleCommand { Id = "schedule1" }));
 
-            FakeBatchService.AssertSent(Assert.Single(service.Requests), "POST", "/jobschedules/schedule1/enable");
+            service.AssertOnlyRequest("POST", "/jobschedules/schedule1/enable");
+        }
+
+        [Theory]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EnableBatchJobScheduleRejectsABlankIdBeforeOpeningAClient(bool onTrack2)
+        {
+            service.Context.OnTrack2 = onTrack2;
+
+            var error = Assert.Throws<ArgumentNullException>(() => service.Run(new EnableBatchJobScheduleCommand { Id = " " }));
+
+            Assert.Equal("jobScheduleId", error.ParamName);
+            Assert.Empty(service.Requests);
+            Assert.Null(CreatedClients.Track1(service.Context));
+            Assert.Null(CreatedClients.Track2(service.Context));
         }
 
         [Fact]
@@ -709,6 +776,15 @@ namespace Microsoft.Azure.Commands.Batch.Test.JobSchedules
             service.Run(new RemoveBatchJobScheduleCommand { Id = "schedule1", Force = true });
 
             FakeBatchService.AssertSent(Assert.Single(service.Requests), "DELETE", "/jobschedules/schedule1");
+        }
+
+        [Fact]
+        [Trait(Category.AcceptanceType, Category.CheckIn)]
+        public void JobScheduleActionErrorsAreTheSameOnBothSdks()
+        {
+            FakeBatchService.AssertSameError(testOutput, () => new EnableBatchJobScheduleCommand { Id = "schedule1" });
+            FakeBatchService.AssertSameError(testOutput, () => new DisableBatchJobScheduleCommand { Id = "schedule1" });
+            FakeBatchService.AssertSameError(testOutput, () => new StopBatchJobScheduleCommand { Id = "schedule1" });
         }
 
         [Theory]

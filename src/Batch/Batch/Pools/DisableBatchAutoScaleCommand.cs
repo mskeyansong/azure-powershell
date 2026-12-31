@@ -30,7 +30,14 @@ namespace Microsoft.Azure.Commands.Batch
         protected override void ExecuteCmdletImpl()
         {
             PoolOperationParameters parameters = new PoolOperationParameters(this.BatchContext, this.Id, null, this.AdditionalBehaviors);
-            BatchClient.DisableAutoScale(parameters);
+            if (this.UseTrack2())
+            {
+                BatchClient.DisableAutoScaleThroughTrack2(parameters, this.StopToken);
+            }
+            else
+            {
+                BatchClient.DisableAutoScale(parameters);
+            }
         }
     }
 }
