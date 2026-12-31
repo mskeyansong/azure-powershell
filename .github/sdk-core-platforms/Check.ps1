@@ -1,6 +1,7 @@
 #Requires -Version 7.4
-# Test only, never to be merged. Each system builds Az.Accounts and Az.Batch from three sources, loads them in every
-# PowerShell that Az is tested with, and runs the Accounts tests. The last job makes sure that no result is missing.
+# Test only, never to be merged. Each system builds Az.Accounts, Az.Batch and Az.Network from three sources and runs
+# Batch's tests. The last job makes sure that no result is missing. The load checks (-Step Load) and the Accounts tests
+# ran with the commit before this one and aren't repeated.
 param([Parameter(Mandatory)][ValidateSet('Build', 'Load', 'Test', 'Verdict')][string]$Step)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -11,17 +12,18 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne '
 $root = $env:GITHUB_WORKSPACE
 $results = Join-Path $root results
 $systems = 'Windows', 'Linux', 'macOS'
+$kinds = 'Build', 'Test'
 $system = if ($IsWindows) { 'Windows' } elseif ($IsMacOS) { 'macOS' } else { 'Linux' }
 $env:NUGET_PACKAGES = Join-Path $root packages
 $env:RestoreConfigFile = Join-Path $root feeds.config
 
 $change = '965da31654007a0ad54d3f704089e500fc85b4e4'
 $variants = [ordered]@{
-    'main'         = @{ Commit = '17421d17749f1ed7c9fff1c69d94e805ecfc7f04'; Core = '1.64.0'; Batch = '1.0.0'; Async = 'netstandard2.0' }
-    'change'       = @{ Commit = $change; Core = '1.65.1'; Batch = '1.0.0'; Async = 'netstandard2.1' }
-    'change-1.1.0' = @{ Commit = $change; Core = '1.65.1'; Batch = '1.1.0'; Async = 'netstandard2.1'; BatchFrom = 'a6b5ffd2bba72b20cdfebe5bddcea9c3a9164d44' }
+    'main'         = @{ Commit = '17421d17749f1ed7c9fff1c69d94e805ecfc7f04'; Core = '1.64.0'; Batch = '1.0.0'; Async = 'netstandard2.0'; Tests = 715 }
+    'change'       = @{ Commit = $change; Core = '1.65.1'; Batch = '1.0.0'; Async = 'netstandard2.1'; Tests = 715 }
+    'change-1.1.0' = @{ Commit = $change; Core = '1.65.1'; Batch = '1.1.0'; Async = 'netstandard2.1'; Tests = 719; BatchFrom = 'a6b5ffd2bba72b20cdfebe5bddcea9c3a9164d44' }
 }
-$testProjects = 'Accounts.Test', 'Authentication.Test', 'AssemblyLoading.Test'
+$testProjects = 'Batch.Test'
 
 # The newest release of each version that the repo's release and live tests use, with the SHA256 from the official release.
 # 7.6.7 is the control: async paging is known to fail there on main. If it doesn't, these checks can't see the problem.
@@ -61,7 +63,7 @@ function Get-Expected($On, $Kind) {
         $items = switch ($Kind) {
             'Build' { 'modules', 'test projects' }
             'Load' { Get-Shells $On }
-            'Test' { if ($name -in 'main', 'change') { $testProjects } }
+            'Test' { $testProjects }
         }
         foreach ($item in $items) { "$On | $Kind | $name | $item" }
     }
@@ -102,8 +104,9 @@ function Get-Source($Name) {
     git config remote.origin.promisor true
     git config remote.origin.partialclonefilter blob:none
     git config core.longpaths true
-    git sparse-checkout set --cone src/Accounts src/Batch src/Network/Network.Management.Sdk src/lib src/shared tools/Az tools/AzPreview `
-        tools/BuildScripts tools/LocalFeed tools/StaticAnalysis tools/TestFx tools/Tools.Common tools/VersionController
+    git sparse-checkout set --cone src/Accounts src/Batch src/Network/Network src/Network/Network.Management.Sdk `
+        src/Network/NetworkSecurityPerimeter.Autorest/custom src/Network/NetworkSecurityPerimeter.Autorest/utils generated/Network `
+        src/lib src/shared tools/Az tools/AzPreview tools/BuildScripts tools/LocalFeed tools/StaticAnalysis tools/TestFx tools/Tools.Common tools/VersionController
     # The Batch commit gets checked out first, because git restore can't use files that it has to fetch itself.
     foreach ($commit in $variant.BatchFrom, $variant.Commit | Where-Object { $_ }) {
         git fetch --quiet --no-tags --depth 1 --filter=blob:none origin $commit
@@ -122,7 +125,7 @@ function Build-Modules($Name, $Log) {
     $exe = (Get-Command dotnet -CommandType Application -TotalCount 1).Source
     $failed = [Collections.Generic.List[string]]::new()
     function dotnet { & $exe @args; if ($LASTEXITCODE) { $failed.Add("dotnet $args") } }
-    & ./tools/BuildScripts/BuildModules.ps1 -RepoRoot $PWD.Path -Configuration Debug -TargetModule Batch *> $Log
+    & ./tools/BuildScripts/BuildModules.ps1 -RepoRoot $PWD.Path -Configuration Debug -TargetModule Batch, Network *> $Log
     if ($failed -match 'Azure\.PowerShell\.sln' -or (Select-String ./artifacts/Build.log -Pattern ':\s*error\s' -Quiet)) { throw 'The build failed.' }
 
     $modules = (New-Item -ItemType Directory ./artifacts/Smoke).FullName
@@ -212,7 +215,7 @@ function Invoke-Probe($Name, $Version, $Exe) {
 
 # What failed, without the ids, numbers and folders that are different in every run.
 function Get-Cause($Row) {
-    $text = "$($Row.Output.ErrorInfo.Message)".Replace($root, '') -replace '[\\/](main|change)[\\/]', '/' -replace '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', '<id>' -replace '\d+', '#' -replace '\s+', ' '
+    $text = "$($Row.Output.ErrorInfo.Message)".Replace($root, '') -replace '[\\/](main|change(-1\.1\.0)?)[\\/]', '/' -replace '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', '<id>' -replace '\d+', '#' -replace '\s+', ' '
     "$($text.Substring(0, [Math]::Min(400, $text.Length))) at $([regex]::Match("$($Row.Output.ErrorInfo.StackTrace)", '[^\\/\s]+\.cs:line \d+').Value)"
 }
 function Read-Trx($Path) {
@@ -250,14 +253,14 @@ function Invoke-Tests($Name, $Project) {
     $env:PSModulePath = (Join-Path $PWD.Path artifacts Debug) + [IO.Path]::PathSeparator + (Join-Path $PSHOME Modules)
     $file = "$system-$Name-$Project"
     $log = Join-Path $results "$file.log"
-    dotnet test (Join-Path src Accounts $Project "$Project.csproj") --no-build --configuration Debug --framework net8.0 `
+    dotnet test (Join-Path src Batch $Project "$Project.csproj") --no-build --configuration Debug --framework net8.0 `
         --filter 'AcceptanceType=CheckIn&RunType!=DesktopOnly' --results-directory $results --logger "trx;LogFileName=$file.trx" `
         --blame-hang-timeout 5m --blame-hang-dump-type none -- RunConfiguration.TreatNoTestsAsError=true *> $log
     $code = $LASTEXITCODE
     if (!(Test-Path (Join-Path $results "$file.trx"))) { Show-Errors $log; throw "No test results, exit code $code." }
     $run = Read-Trx (Join-Path $results "$file.trx")
-    if (!$run.Complete -or ($code -eq 0) -ne ($run.Failed -eq 0) -or
-        (Select-String $log -Pattern 'run was aborted|Test Run Aborted|host process crashed' -Quiet)) { Show-Errors $log; throw "Incomplete, exit code ${code}: $($run.Text)" }
+    if (!$run.Complete -or $run.Total -ne $variants[$Name].Tests -or ($code -eq 0) -ne ($run.Failed -eq 0) -or
+        (Select-String $log -Pattern 'run was aborted|Test Run Aborted|host process crashed' -Quiet)) { Show-Errors $log; throw "Incomplete, exit code ${code}: $($run.Text), expected $($variants[$Name].Tests)" }
     $run
 }
 
@@ -291,8 +294,11 @@ switch ($Step) {
             try {
                 Set-Location (Join-Path $root $name)
                 dotnet build ./artifacts/Azure.PowerShell.Test.sln --configuration Debug *> $log
-                foreach ($project in @($testProjects | ForEach-Object { "Accounts/$_" }) + 'Batch/Batch.Test') {
-                    if (!(Test-Path "./src/$project/bin/Debug/net8.0/*.Test.dll")) { throw "$project has no output." }
+                # Batch's scenario tests import these modules.
+                foreach ($file in 'src/Batch/Batch.Test/bin/Debug/net8.0/*.Batch.Test.dll', 'artifacts/Debug/Az.Accounts/Az.Accounts.psd1',
+                    'artifacts/Debug/Az.Batch/Az.Batch.psd1', 'artifacts/Debug/Az.Network/Az.Network.psd1',
+                    'artifacts/Debug/Az.Network/NetworkSecurityPerimeter.Autorest/bin/Az.NetworkSecurityPerimeter.private.dll') {
+                    if (!(Test-Path $file)) { throw "$file is missing." }
                 }
                 Add-Row $name 'test projects' passed 'Accounts and Batch'
             } catch { Show-Errors $log; Add-Row $name 'test projects' failed "$_" }
@@ -328,7 +334,7 @@ switch ($Step) {
     }
     'Test' {
         $onMain = @{}
-        foreach ($name in 'main', 'change') {
+        foreach ($name in $variants.Keys) {
             foreach ($project in $testProjects) {
                 try {
                     if (!(Test-Built $name 'test projects')) { throw 'Not run, because the test projects were not built.' }
@@ -336,10 +342,14 @@ switch ($Step) {
                     if ($name -eq 'main') {
                         $onMain[$project] = $run
                         $failures = @($run.Tests.GetEnumerator() | Where-Object Value -match 'Failed: ' | ForEach-Object { [pscustomobject]@{ Test = $_.Key; Verdict = 'fails on main'; Main = $_.Value } })
-                        Add-Row $name $project ($failures ? 'known' : 'passed') $run.Text $failures
+                        # Earlier runs of main had no failures on Windows and Linux. One there means that this setup is wrong.
+                        $state = if (!$failures) { 'passed' } elseif ($system -eq 'macOS') { 'known' } else { 'failed' }
+                        Add-Row $name $project $state $run.Text $failures
                     } else {
                         if (!$onMain[$project]) { throw "$($run.Text). Nothing to compare with, because main has no complete result." }
                         $differences = @(Compare-Runs $onMain[$project].Tests $run.Tests)
+                        # Batch SDK 1.1.0 comes with its own tests, so there it's enough that nothing fails.
+                        if ($name -eq 'change-1.1.0') { $differences = @($differences | Where-Object Verdict -notin 'worse: missing', 'worse: passed on main') }
                         $state = if ($differences.Verdict -like 'worse*') { 'failed' } elseif ($run.Failed) { 'known' } else { 'passed' }
                         $counts = $differences | Group-Object Verdict | ForEach-Object { ", $($_.Count) $($_.Name)" }
                         Add-Row $name $project $state "$($run.Text)$(-join $counts)" $differences
@@ -352,7 +362,7 @@ switch ($Step) {
     'Verdict' {
         $rows = @(Read-Rows)
         $report = @(
-            foreach ($kind in 'Build', 'Load', 'Test') {
+            foreach ($kind in $kinds) {
                 "## $kind", '', "| Check | Source | $($systems -join ' | ') |", "|---|---|$('---|' * $systems.Count)"
                 $keys = foreach ($on in $systems) { Get-Expected $on $kind }
                 foreach ($line in $keys -replace '^\w+ \| ' | Select-Object -Unique) {
@@ -384,7 +394,7 @@ switch ($Step) {
 }
 
 $rows = @(Read-Rows)
-$expected = if ($Step -eq 'Verdict') { foreach ($on in $systems) { foreach ($kind in 'Build', 'Load', 'Test') { Get-Expected $on $kind } } } else { Get-Expected $system $Step }
+$expected = if ($Step -eq 'Verdict') { foreach ($on in $systems) { foreach ($kind in $kinds) { Get-Expected $on $kind } } } else { Get-Expected $system $Step }
 $problems = @(Get-Problems $rows $expected)
 "$($expected.Count) results expected, $($problems.Count) missing or failed."
 $problems

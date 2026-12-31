@@ -53,11 +53,7 @@ jobs:
       - name: Build main, the change, and the change with Batch SDK 1.1.0
         timeout-minutes: 40
         run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Build
-      - name: Load the modules and create the async pager in every PowerShell
-        if: ${{ !cancelled() }}
-        timeout-minutes: 20
-        run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Load
-      - name: Accounts tests with an open network, main and then the change
+      - name: Batch's tests for main, the change, and the change with Batch SDK 1.1.0
         if: ${{ !cancelled() }}
         timeout-minutes: 25
         run: ./checks/.github/sdk-core-platforms/Check.ps1 -Step Test
