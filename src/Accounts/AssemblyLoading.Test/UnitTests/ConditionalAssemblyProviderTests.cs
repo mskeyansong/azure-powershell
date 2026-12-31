@@ -25,6 +25,7 @@ namespace Microsoft.Azure.PowerShell.AssemblyLoading.Test.UnitTests
     {
         private const string Net45 = "net45";
         private const string NetStandard20 = "netstandard2.0";
+        private const string NetStandard21 = "netstandard2.1";
         private const string RootPath = "root";
 
         [Fact]
@@ -45,6 +46,7 @@ namespace Microsoft.Azure.PowerShell.AssemblyLoading.Test.UnitTests
             Assert.Equal(GetExpectedAssemblyPath(NetStandard20, "Azure.Core"), azureCore.Path);
             Assert.True(assemblies.TryGetValue("Newtonsoft.Json", out var newtonsoftJson));
             Assert.Equal(GetExpectedAssemblyPath(Net45, "Newtonsoft.Json"), newtonsoftJson.Path);
+            Assert.Equal(GetExpectedAssemblyPath(NetStandard20, "Microsoft.Bcl.AsyncInterfaces"), assemblies["Microsoft.Bcl.AsyncInterfaces"].Path);
 
             Assert.True(assemblies.TryGetValue("Azure.Identity", out var azureIdentity));
             Assert.Equal(GetExpectedAssemblyPath(NetStandard20, "Azure.Identity"), azureIdentity.Path);
@@ -75,6 +77,7 @@ namespace Microsoft.Azure.PowerShell.AssemblyLoading.Test.UnitTests
             Assert.Equal(GetExpectedAssemblyPath(NetStandard20, "Azure.Core"), azureCore.Path);
 
             Assert.False(assemblies.TryGetValue("Newtonsoft.Json", out _));
+            Assert.Equal(GetExpectedAssemblyPath(NetStandard21, "Microsoft.Bcl.AsyncInterfaces"), assemblies["Microsoft.Bcl.AsyncInterfaces"].Path);
 
             Assert.True(assemblies.TryGetValue("Azure.Identity", out var azureIdentity));
             Assert.Equal(GetExpectedAssemblyPath(NetStandard20, "Azure.Identity"), azureIdentity.Path);

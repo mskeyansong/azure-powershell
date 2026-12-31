@@ -19,6 +19,9 @@
 -->
 
 ## Upcoming Release
+* Fixed [CVE-2026-128145](https://github.com/dotnet/announcements/issues/527) and [CVE-2026-136570](https://github.com/dotnet/announcements/issues/537) by upgrading `System.Text.Json` from 10.0.10 to 10.0.16.
+* Fixed `TypeLoadException` errors on PowerShell 7 when a script or module uses async paging (`AsyncPageable`) of an Azure SDK.
+* Upgraded `Azure.Core` from 1.64.0 to 1.65.1 and updated other shared dependencies, including `System.ClientModel` to 1.17.1 and `Microsoft.Identity.Client` to 4.92.0.
 * Fixed `Clear-AzContext` and other token cache operations ignoring `DisableInstanceDiscovery` for private clouds.
 * Upgraded common library to `1.3.115-preview`.
 
