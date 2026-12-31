@@ -1,0 +1,325 @@
+name: Batch Track 2
+'on':
+  push:
+    branches: ['ci/*']
+
+permissions:
+  contents: read
+# A new push cancels only the older run of the same branch.
+concurrency:
+  group: batch-track2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.repository == 'mskeyansong/azure-powershell' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - name: Pushed branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: stack
+          persist-credentials: false
+          fetch-depth: 128
+          sparse-checkout: |
+            .github/package-test
+            generated/Network/NetworkSecurityPerimeter.Autorest
+            src/Accounts
+            src/Batch
+            src/Network/Network
+            src/Network/Network.Management.Sdk
+            src/Network/NetworkSecurityPerimeter.Autorest/custom
+            src/Network/NetworkSecurityPerimeter.Autorest/utils
+            src/lib
+            src/shared
+            tools/LocalFeed
+            tools/TestFx
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+          check-latest: false
+          skip-lts-prepass: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ hashFiles('stack/tools/LocalFeed/*.nupkg') == '' }}
+        with:
+          path: packages
+          key: batch8-${{ runner.os }}-${{ hashFiles('*/NuGet.Config', '*/generated/**/*.csproj', '*/src/**/*.csproj', '*/src/*.props', '*/tools/*.targets', '*/tools/*.props', '*/tools/TestFx/*.csproj') }}
+          restore-keys: batch8-${{ runner.os }}-
+      # Tests about local time prove nothing on a machine in UTC. Linux stays in UTC, like the pull requests' machines.
+      - name: Pacific time on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-TimeZone -Id 'Pacific Standard Time'
+      - name: Debug build and offline CheckIn
+        id: check
+        # Less than the job's limit: a step that runs out of time fails, and its logs still get uploaded.
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          # BEGIN shared runner
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $root = $PWD.Path
+          $out = if ($env:TRACK2_OUT) { $env:TRACK2_OUT } else { (New-Item -ItemType Directory -Path .\results).FullName }
+          $logs = (New-Item -ItemType Directory -Path (Join-Path $out logs)).FullName
+          $summary = Join-Path $logs summary.txt
+          function Report([string]$text) {
+              Write-Host $text
+              Add-Content -LiteralPath $summary -Value $text
+              if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- $text" }
+          }
+
+          # What this branch has to show. The VM script sets both variables.
+          $table = Import-PowerShellDataFile $(if ($env:TRACK2_TABLE) { $env:TRACK2_TABLE } else { './stack/.github/package-test/branches.psd1' })
+          $branch = if ($env:TRACK2_BRANCH) { $env:TRACK2_BRANCH } else { $env:GITHUB_REF_NAME -replace '^ci/' }
+          $total, $pass, $skip, $null = $table.Branches[$branch]
+          if (!$total) { throw "No row for '$branch' in branches.psd1" }
+
+          $env:NUGET_PACKAGES = Join-Path $root packages
+          $env:NUGET_HTTP_CACHE_PATH = Join-Path $root nuget-http
+          $env:DOTNET_CLI_HOME = $root
+          $env:DOTNET_CLI_UI_LANGUAGE = 'en-US'
+          $env:DOTNET_CLI_TELEMETRY_OPTOUT = $env:POWERSHELL_TELEMETRY_OPTOUT = '1'
+          $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+          $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+          $env:DOTNET_NOLOGO = '1'
+          $env:POWERSHELL_UPDATECHECK = 'Off'
+          $env:AZURE_TEST_MODE = 'Playback'
+          $env:AZURE_CLIENTS_SHOW_SECRETS_WARNING = 'true'
+          $env:PowerShellPlatform = 'PowerShell Core'
+          if ($env:TEST_CSM_ORGID_AUTHENTICATION -or (Test-Path "$HOME\.Azure\testcredentials.json")) {
+              throw 'Refusing to use a profile with TestFx credentials.'
+          }
+          # Installing 8.x does not select it over newer preinstalled SDKs.
+          Set-Content .\global.json '{"sdk":{"version":"8.0.100","rollForward":"latestFeature","allowPrerelease":false}}'
+          $sdk = dotnet --version
+          if ($sdk -notmatch '^8\.0\.') { throw "Expected SDK 8, got $sdk" }
+          Report "SDK $sdk; pwsh $($PSVersionTable.PSVersion); $([Environment]::OSVersion); image $env:ImageOS $env:ImageVersion; time zone $([TimeZoneInfo]::Local.Id)"
+          $commit = git -C stack rev-parse $(if ($env:GITHUB_ACTIONS) { 'HEAD~1' } else { 'HEAD' })
+          Report "$branch at $commit, on upstream $($table.Main)"
+          $changed = @(git --no-pager -C stack diff --no-renames --name-only --diff-filter=ACMT $table.Main HEAD -- src tools)
+          [IO.File]::WriteAllLines((Join-Path $logs changed-files.txt), [string[]]$changed)
+          $PSNativeCommandUseErrorActionPreference = $false
+
+          function Build-Batch {
+              # Batch.sln includes Accounts, TestFx and Network, but not Network's required nested module.
+              $targets = Resolve-Path .\src\Batch\Batch.sln,.\generated\Network\NetworkSecurityPerimeter.Autorest\Az.NetworkSecurityPerimeter.csproj
+              $feed = (Resolve-Path .\NuGet.Config).Path
+              $local = @(Get-ChildItem .\tools\LocalFeed -File -Filter *.nupkg)
+              if ($local) {
+                  if ($local.Count -ne 1 -or $local[0].Name -cnotmatch '^Azure\.Compute\.Batch\.(1\.0\.1-alpha\.\d{8}\.\d+)\.nupkg$') { throw 'Unexpected local feed' }
+                  $version = $Matches[1]
+                  $hash = (Get-FileHash -LiteralPath $local[0].FullName).Hash
+                  Report "Local package $($local[0].Name), SHA256 $hash"
+                  # Source order is not a guarantee. The exact ID wins over the normal feed's wildcard.
+                  [xml]$config = Get-Content -LiteralPath $feed -Raw
+                  if ($config.configuration.packageSourceMapping) { throw 'Review the new NuGet source mapping first.' }
+                  $map = $config.CreateDocumentFragment()
+                  $map.InnerXml = '<packageSourceMapping><packageSource key="local-feed"><package pattern="Azure.Compute.Batch"/></packageSource><packageSource key="azure-powershell"><package pattern="*"/></packageSource></packageSourceMapping>'
+                  $null = $config.DocumentElement.AppendChild($map)
+                  $config.Save($feed)
+              }
+              foreach ($target in $targets) {
+                  dotnet build $target.Path -c Debug -m:2 -nr:false -p:UseSharedCompilation=false --nologo --tl:off "-p:RestoreConfigFile=$feed" `
+                      -p:GenerateFullPaths=true -p:TreatWarningsAsErrors=false '-clp:NoSummary;DisableConsoleColor;ForceNoAlign' `
+                      2>&1 | Tee-Object -FilePath "$logs\build.log" -Append | Out-Host
+                  $status = $LASTEXITCODE
+                  if ($status) { break }
+              }
+              $warnings = @(Get-Content "$logs\build.log" | Where-Object { $_ -match ':\s*warning\b' } | Sort-Object -Unique)
+              $prefix = $PWD.Path.Replace('\','/') + '/'
+              $ours = @(foreach ($line in $warnings) {
+                  if ($line -match '^\s*(?:\d+>)?(.+?)(?:\([\d,]+\))?\s*:\s*warning\b') {
+                      $file = $Matches[1].Trim().Replace('\','/')
+                      if ($file.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $file = $file.Substring($prefix.Length) }
+                      if ($file -in $changed) { $line }
+                  }
+              })
+              [IO.File]::WriteAllLines((Join-Path $logs warnings.txt), [string[]]$warnings)
+              [IO.File]::WriteAllLines((Join-Path $logs warnings-changed.txt), [string[]]$ours)
+              Report "Build exit $status after $($clock.Elapsed); $($warnings.Count) distinct warnings; $($ours.Count) in changed files"
+              $ours | ForEach-Object { Write-Host "Changed file: $_" }
+              if ($status) { throw "Build failed ($status). See build.log." }
+              if ($local) {
+                  $restored = Join-Path $env:NUGET_PACKAGES 'azure.compute.batch' $version
+                  if ((Get-FileHash "$restored\azure.compute.batch.$version.nupkg").Hash -ne $hash -or
+                      (Get-FileHash "$restored\lib\netstandard2.0\Azure.Compute.Batch.dll").Hash -ne (Get-FileHash "$modules\Az.Batch\Azure.Compute.Batch.dll").Hash) {
+                      throw 'Restored or shipped SDK differs from the local package.'
+                  }
+              }
+              $product = 'Microsoft.Azure.PowerShell.Cmdlets.Batch.dll'
+              foreach ($file in "$bin\$test", "$modules\Az.Batch\Az.Batch.psd1", "$modules\Az.Accounts\Az.Accounts.psd1",
+                  "$modules\Az.Network\Az.Network.psd1", "$modules\Az.Network\NetworkSecurityPerimeter.Autorest\bin\Az.NetworkSecurityPerimeter.private.dll",
+                  "$modules\Az.Network\NetworkSecurityPerimeter.Autorest\Az.NetworkSecurityPerimeter.psm1", '.\src\Batch\Batch.Test\SessionRecords') {
+                  if (!(Test-Path -LiteralPath $file)) { throw "Incomplete build or checkout: $file" }
+              }
+              if ((Get-FileHash "$bin\$product").Hash -ne (Get-FileHash "$modules\Az.Batch\$product").Hash) {
+                  throw 'The test and module copies of Az.Batch differ.'
+              }
+              if ($IsWindows) { # For the package test
+                  $dest = New-Item -ItemType Directory -Path "$out\modules"
+                  Copy-Item -LiteralPath "$modules\Az.Batch" -Destination $dest.FullName -Recurse
+              }
+          }
+
+          function Block-TestEgress {
+              # Only on a hosted runner, which is thrown away: block rules do nothing while a profile is off.
+              if ($env:GITHUB_ACTIONS) { Set-NetFirewallProfile -All -Enabled True }
+              $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
+              if (!$profiles -or ($profiles | Where-Object { "$($_.Enabled)" -ne 'True' -or "$($_.AllowLocalFirewallRules)" -eq 'False' })) {
+                  throw 'Need active Windows Firewall and local block rules. No tests started.'
+              }
+              $apps = @((Get-Command dotnet.exe,pwsh.exe,powershell.exe -CommandType Application -All).Source)
+              $apps += (Get-ChildItem -LiteralPath $bin,"$env:NUGET_PACKAGES\microsoft.testplatform.testhost" -File -Filter '*.exe' -Recurse).FullName
+              # Leave only IPv4 loopback and ::1 for VSTest and the fake server.
+              $remote = '0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'
+              foreach ($app in ($apps | Where-Object { $_ } | Sort-Object -Unique)) {
+                  $rule = New-NetFirewallRule -Group $group -DisplayName "$group $app" -Profile Any -Program $app `
+                      -Direction Outbound -Action Block -Enabled True -RemoteAddress $remote
+                  $active = Get-NetFirewallRule -PolicyStore ActiveStore -Name $rule.Name
+                  if ("$($active.Enabled)" -ne 'True' -or "$($active.Action)" -ne 'Block') { throw "Block inactive: $app" }
+              }
+          }
+
+          function Check-In {
+              $trx = Join-Path $logs checkin.trx
+              $options = @('vstest', $test, '--TestCaseFilter:AcceptanceType=CheckIn&RunType!=DesktopOnly',
+                  '--logger:trx;LogFileName=checkin.trx', "--ResultsDirectory:$logs",
+                  '--Blame:CollectHangDump;HangDumpType=None;TestTimeout=300s', '--', 'RunConfiguration.TreatNoTestsAsError=true')
+              Push-Location $bin
+              $originalPath = $env:PSModulePath
+              try {
+                  $env:PSModulePath = $modules + [IO.Path]::PathSeparator + (Join-Path $PSHOME Modules)
+                  if ($IsWindows) {
+                      dotnet @options 2>&1 | Tee-Object "$logs\test.log" | Out-Host
+                  } else {
+                      $uid = id -u
+                      $gid = id -g
+                      $isolated = (New-Item -ItemType Directory -Path "$root\stack\test-home").FullName
+                      $vars = @("HOME=$isolated", "PATH=$env:PATH", "NUGET_PACKAGES=$env:NUGET_PACKAGES",
+                          "PSModulePath=$env:PSModulePath", 'AZURE_TEST_MODE=Playback', 'AZURE_CLIENTS_SHOW_SECRETS_WARNING=true',
+                          'PowerShellPlatform=PowerShell Core', 'DOTNET_CLI_TELEMETRY_OPTOUT=1', 'POWERSHELL_TELEMETRY_OPTOUT=1',
+                          'DOTNET_NOLOGO=1', 'DOTNET_GENERATE_ASPNET_CERTIFICATE=false', 'DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true', 'LANG=C.UTF-8')
+                      $guard = 'ip link set lo up; test "$(ip -o link show up | wc -l)" -eq 1; ip -4 addr show lo | grep -q 127.0.0.1; exec setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"'
+                      sudo -n unshare --net -- bash -ec $guard check $uid $gid env -i @vars timeout -k 30s 30m `
+                          (Get-Command dotnet -CommandType Application -TotalCount 1).Source @options 2>&1 | Tee-Object "$logs\test.log" | Out-Host
+                  }
+                  $status = $LASTEXITCODE
+              } finally {
+                  $env:PSModulePath = $originalPath
+                  Pop-Location
+              }
+              if (!(Test-Path $trx)) { throw "No TRX (exit $status). Check isolation and test.log." }
+              $run = ([xml](Get-Content -Raw -LiteralPath $trx)).TestRun
+              $c = $run.ResultSummary.Counters
+              $rows = @($run.Results.UnitTestResult)
+              $skips = @($rows | Where-Object outcome -eq NotExecuted | ForEach-Object { $_.testName.Split('.')[-1] })
+              Report "Tests exit $status; $($c.total) total, $($c.passed) passed, $($c.failed) failed, $($skips.Count) skipped: $($skips -join ', ')"
+              if ($status -or !$c -or ![int]$c.executed -or [int]$c.failed -or [int]$c.total -ne $rows.Count -or
+                  [int]$c.passed + $skips.Count -ne $rows.Count -or $run.ResultSummary.outcome -notin 'Completed','Passed') {
+                  throw 'Failed, empty or incomplete test run. See checkin.trx.'
+              }
+              $allowed = @('TestUploadComputeNodeServiceLogs')
+              if ($rows.Count -ne $total -or [int]$c.passed -ne $pass -or $skips.Count -ne $skip -or ($skips | Where-Object { $_ -notin $allowed })) {
+                  throw "Expected $total tests: $pass passed, $skip skipped ($allowed). Is the row in branches.psd1 right?"
+              }
+          }
+
+          $group = if ($env:TRACK2_GROUP) { $env:TRACK2_GROUP } else { "Batch-CheckIn-$([guid]::NewGuid())" }
+          $test = 'Microsoft.Azure.PowerShell.Cmdlets.Batch.Test.dll'
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          Set-Location stack
+          $modules = Join-Path $PWD artifacts Debug
+          $bin = Join-Path $PWD src Batch Batch.Test bin Debug net8.0
+          try {
+              Build-Batch
+              if ($IsWindows) { Block-TestEgress }
+              Check-In
+              if ($env:GITHUB_ACTIONS -and $IsWindows -and $branch -in $table.Recordings) {
+                  # The optional replay must not replace CheckIn's exit code in the runner's pwsh wrapper.
+                  $checkExit = $LASTEXITCODE
+                  try { . .\.github\package-test\recordings.ps1 }
+                  catch { Report "NO test project for recordings: $_"; Write-Warning "No recording project: $_" }
+                  finally { $LASTEXITCODE = $checkExit }
+              }
+          } catch {
+              Report "FAILED at line $($_.InvocationInfo.ScriptLineNumber): $_"
+              throw
+          } finally {
+              if ($IsWindows) { Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+              Report "Elapsed: $($clock.Elapsed)"
+          }
+          # END shared runner
+      - name: Logs and TRX, including failures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: batch-results-${{ runner.os }}-${{ github.run_attempt }}
+          path: results/logs
+          if-no-files-found: error
+          retention-days: 14
+      - name: Debug build of the module, even if tests failed
+        if: ${{ !cancelled() && hashFiles('results/modules/Az.Batch/Az.Batch.psd1') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: batch-modules-${{ runner.os }}-${{ github.run_attempt }}
+          path: results/modules
+          compression-level: 1
+          retention-days: 14
+      - name: Test project for new recordings
+        if: ${{ !cancelled() && steps.check.outputs.recordings != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: batch-recordings-${{ github.run_attempt }}
+          path: ${{ steps.check.outputs.recordings }}
+          if-no-files-found: error
+          retention-days: 30
+
+  package-test:
+    name: Shipped files and offline Batch commands
+    needs: check
+    # The Windows build artifact may exist even if CheckIn or the Linux job failed.
+    if: ${{ !cancelled() && needs.check.result != 'skipped' }}
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/package-test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: batch-modules-Windows-*
+          path: built
+      - name: Test the package, not the build directory
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          # The action flattens a single download. For multiple attempts use the newest build.
+          $build = '.\built'
+          if (!(Test-Path "$build\Az.Batch")) {
+              $build = Get-ChildItem .\built -Directory -Filter 'batch-modules-Windows-*' -ErrorAction Ignore |
+                  Sort-Object { [int]($_.Name.Split('-')[-1]) } -Descending | Select-Object -First 1 -ExpandProperty FullName
+              if (!$build) { throw 'No Windows module artifact. See the build job.' }
+          }
+          .\.github\package-test\run.ps1 -Branch ($env:GITHUB_REF_NAME -replace '^ci/') -Build "$build\Az.Batch" -Out .\package
+      - name: Package comparison and command results, including failures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: batch-results-Package-${{ github.run_attempt }}
+          path: package/logs
+          if-no-files-found: error
+          retention-days: 14
+      - name: The package as tested
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: batch-package-${{ github.run_attempt }}
+          path: package/stack
+          if-no-files-found: error
+          retention-days: 30
