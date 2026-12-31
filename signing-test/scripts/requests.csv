@@ -1,0 +1,30 @@
+Kind,Command,Operation,Method,Path,Answers
+DELETE,Remove-AzBatchPool,DeletePool,DELETE,^/pools/pool1$,202
+DELETE,Remove-AzBatchComputeNodeUser,DeleteNodeUser,DELETE,^/pools/pool1/nodes/node1/users/user1$,200
+DELETE,Remove-AzBatchJob,DeleteJob,DELETE,^/jobs/job1$,202
+DELETE,Remove-AzBatchJobSchedule,DeleteJobSchedule,DELETE,^/jobschedules/schedule1$,202
+DELETE,Remove-AzBatchTask,DeleteTask,DELETE,^/jobs/job1/tasks/task1$,200
+DELETE,Remove-AzBatchNodeFile (a task's file),DeleteTaskFile,DELETE,^/jobs/job1/tasks/task1/files/.+$,200
+DELETE,Remove-AzBatchNodeFile (a node's file),DeleteNodeFile,DELETE,^/pools/pool1/nodes/node1/files/.+$,200
+POST,Disable-AzBatchAutoScale,DisablePoolAutoScale,POST,^/pools/pool1/disableautoscale$,200
+POST,Stop-AzBatchPoolResize,StopPoolResize,POST,^/pools/pool1/stopresize$,202
+POST,Enable-AzBatchComputeNodeScheduling,EnableNodeScheduling,POST,^/pools/pool1/nodes/node1/enablescheduling$,200
+POST,Disable-AzBatchComputeNodeScheduling,DisableNodeScheduling,POST,^/pools/pool1/nodes/node1/disablescheduling$,200
+POST,Restart-AzBatchComputeNode,RebootNode,POST,^/pools/pool1/nodes/node1/reboot$,202
+POST,Reset-AzBatchComputeNode,ReimageNode,POST,^/pools/pool1/nodes/node1/reimage$,202
+POST,Enable-AzBatchJob,EnableJob,POST,^/jobs/job1/enable$,202
+POST,Stop-AzBatchJob,TerminateJob,POST,^/jobs/job1/terminate$,202
+POST,Enable-AzBatchJobSchedule,EnableJobSchedule,POST,^/jobschedules/schedule1/enable$,204
+POST,Disable-AzBatchJobSchedule,DisableJobSchedule,POST,^/jobschedules/schedule1/disable$,204
+POST,Stop-AzBatchJobSchedule,TerminateJobSchedule,POST,^/jobschedules/schedule1/terminate$,202
+POST,Enable-AzBatchTask,ReactivateTask,POST,^/jobs/job1/tasks/task1/reactivate$,204
+POST,Stop-AzBatchTask,TerminateTask,POST,^/jobs/job1/tasks/task1/terminate$,204
+control,Get-AzBatchPool,GetPool,GET,^/pools/pool1$,200
+control,Enable-AzBatchAutoScale,EnablePoolAutoScale,POST,^/pools/pool1/enableautoscale$,200
+conditions,(none),DeletePool with conditions,DELETE,^/pools/conditions1$,202
+conditions,(none),StopPoolResize with conditions,POST,^/pools/conditions1/stopresize$,202
+headers,(none),DeleteTask with every header,DELETE,^/jobs/headers1/tasks/task1$,200
+headers,(none),TerminateTask with every header,POST,^/jobs/headers1/tasks/task1/terminate$,204
+retry,Remove-AzBatchTask,DeleteTask,DELETE,^/jobs/retry1/tasks/task1$,503 200
+retry,Disable-AzBatchAutoScale,DisablePoolAutoScale,POST,^/pools/retry1/disableautoscale$,503 200
+token,Remove-AzBatchPool,DeletePool,DELETE,^/pools/token1$,202

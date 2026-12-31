@@ -1,0 +1,186 @@
+# Makes a test package of Azure.Compute.Batch from pull request 65930 of Azure/azure-sdk-for-net, which prepares version 1.1.1.
+# The package is called 1.1.1-alpha.<yyyymmdd>.1, is only for our own tests, and never gets released. Then our signing test
+# sends requests with its DLL and with the released 1.1.0, on both PowerShells, to 127.0.0.1 with a made-up key.
+# expected.psd1 has the numbers that have to come out.
+name: SDK 1.1.1 test package
+'on':
+  push:
+    branches: [ci/sdk111-package]
+
+permissions:
+  contents: read
+concurrency:
+  group: sdk111-package
+  cancel-in-progress: true
+env:
+  PACKAGE_DIR: sdk/batch/Azure.Compute.Batch
+  GIT_TERMINAL_PROMPT: '0'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+  POWERSHELL_TELEMETRY_OPTOUT: '1'
+  POWERSHELL_UPDATECHECK: 'Off'
+
+jobs:
+  package:
+    name: 1.1.1-alpha, only for our own tests
+    if: github.repository == 'mskeyansong/azure-powershell' && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      LINE: 1.1.1
+      PART: package
+      OUT_DIR: ${{ github.workspace }}\results\1.1.1\package
+      FIXED_COMMIT: 98a5e7957e6053df5f07f1936a2599c2cecf5b7d # refs/pull/65930/head on Dec 30, 2026
+      SDK_VERSION: 10.0.401
+      CORE_VERSION: 1.65.1 # Azure.Core for our test: the version that this state of the SDK needs
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: sdk
+    steps:
+      - name: Keep LF endings and allow long paths before either checkout
+        working-directory: ${{ github.workspace }}
+        timeout-minutes: 1
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - &our-files
+        name: Our test
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record the runner after checkout has cleaned the workspace
+        working-directory: ${{ github.workspace }}
+        timeout-minutes: 1
+        run: |
+          $null = New-Item -ItemType Directory -Force $env:OUT_DIR
+          "PowerShell $($PSVersionTable.PSVersion), image $env:ImageVersion" | Tee-Object "$env:OUT_DIR/runner.txt"
+      - name: The SDK, only the folders that this project needs
+        timeout-minutes: 12
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Azure/azure-sdk-for-net
+          ref: ${{ env.FIXED_COMMIT }}
+          path: sdk
+          persist-credentials: false
+          sparse-checkout: |
+            eng
+            sdk/batch/Azure.Compute.Batch
+            sdk/core/Azure.Core
+            sdk/core/Azure.Core.TestFramework
+            sdk/core/System.ClientModel
+            sdk/tools/Azure.SdkAnalyzers
+            sdk/tools/Azure.SdkAnalyzers.CodeFixes
+      - name: The .NET SDK that its global.json names
+        timeout-minutes: 12
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          # A folder of its own, as in the SDK's pipeline. A newer SDK of the image could need packages that its feed doesn't have yet.
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
+        with:
+          global-json-file: sdk/global.json
+          skip-lts-prepass: true
+      - name: .NET 8 and 9 as well, as in the SDK's pipeline, because its projects also target them
+        timeout-minutes: 12
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet # After .NET 10, because the dotnet.exe of the first one stays.
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+          skip-lts-prepass: true
+      - name: Check the commit
+        timeout-minutes: 4
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = dotnet --version
+          ".NET SDK $version" | Tee-Object "$env:OUT_DIR/sdk.txt"
+          if ($version -cne $env:SDK_VERSION) { throw 'Wrong .NET SDK' }
+          if ((git rev-parse HEAD) -cne $env:FIXED_COMMIT) { throw 'Wrong SDK commit' }
+          if (git status --porcelain) { throw 'The checkout has changes' }
+      - name: Make the package and check it
+        id: dlls
+        timeout-minutes: 25
+        run: ../package.ps1
+      - name: The package with its SHA-256
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: package
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+      - name: Our signing test, on Windows PowerShell 5.1 and PowerShell 7
+        if: ${{ !cancelled() && steps.dlls.outcome == 'success' }}
+        timeout-minutes: 40
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $root = $env:GITHUB_WORKSPACE
+          $out = (New-Item -ItemType Directory -Force "$root\results\$env:LINE\own").FullName
+          Copy-Item ../signing-test/packages/packages.xml ../signing-test/packages/packages.csproj # .xml, so that no editor restores it by itself
+          dotnet build ../signing-test/packages/packages.csproj -c Release "-p:AzureCoreVersion=$env:CORE_VERSION" 2>&1 | Tee-Object "$out\build-packages.log"
+          $cache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { "$env:USERPROFILE\.nuget\packages" }
+          $old, $fixed = 'old', 'fixed' | ForEach-Object { "$root\dll\$_\Azure.Compute.Batch.dll" }
+          if ((Get-FileHash $old).Hash -eq (Get-FileHash $fixed).Hash) { throw 'Identical Batch builds' }
+          (Get-FileHash $fixed).Hash | Set-Content "$out\tested-dll.txt"
+          & "$root\signing-test\scripts\run-fix.ps1" -Old $old -Fixed $fixed -Packages "$root\signing-test\packages\bin\Release" -Cache $cache
+      - name: Collect wire logs even if the runner stopped the previous step
+        if: ${{ !cancelled() && steps.dlls.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          Get-ChildItem "$env:GITHUB_WORKSPACE\signing-test" -Directory -Filter 'logs*' | Copy-Item -Destination "$env:GITHUB_WORKSPACE\results\$env:LINE\own" -Recurse
+      # Last, because it builds the project again. The package and the DLLs of our test are already copied away.
+      - name: The SDK's own check of its public API against the released 1.1.0
+        if: ${{ !cancelled() && steps.dlls.outcome == 'success' }}
+        timeout-minutes: 20
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          dotnet build "$env:PACKAGE_DIR/src/Azure.Compute.Batch.csproj" -c Release --no-incremental '-p:ValidateRunApiCompat=true' '-p:RunApiCompat=true' '-p:InheritDocEnabled=false' 2>&1 |
+              Tee-Object "$env:OUT_DIR/api-check.log"
+          $(if ($LASTEXITCODE) { "failed, exit $LASTEXITCODE" } else { 'passed' }) | Set-Content "$env:OUT_DIR/api-check.txt"
+          exit 0
+      - name: Results and logs, also after a failure
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results
+          path: results
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  summary:
+    name: Summary
+    needs: package
+    if: ${{ !cancelled() && needs.package.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *our-files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          name: results
+          path: results
+      - name: Every number next to the expected one
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        shell: pwsh
+        env:
+          PACKAGE: ${{ needs.package.result }}
+        run: ./summary.ps1 -Job $env:PACKAGE
+      - name: The same as a file
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: summary
+          path: summary.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
