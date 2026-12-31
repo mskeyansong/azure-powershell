@@ -14,8 +14,8 @@
 
 using Microsoft.Azure.Commands.Batch.Models;
 using Microsoft.Rest;
-using Microsoft.Rest.Serialization;
 using Newtonsoft.Json;
+using System;
 using System.Reflection;
 using T1 = Microsoft.Azure.Batch;
 using T1P = Microsoft.Azure.Batch.Protocol.Models;
@@ -61,26 +61,20 @@ namespace Microsoft.Azure.Commands.Batch.Track2
         }
 
         /// <summary>
-        /// An enum value of the answer, read with Track 1's own converter. So both SDKs accept the same text, and any other text is
-        /// today's error, never another value. A value that the service didn't send is null for a nullable enum, and the first value
-        /// of any other one.
+        /// A value Track 1 reads into an enum that can't be null, with Track 1's two rules. If the service didn't send it, it's
+        /// the enum's first value. If Track 1 doesn't know it, the command fails with this error, so an unknown value never
+        /// shows as another one.
         /// </summary>
-        private static T ToProtocolEnum<T>(object track2Value)
+        private static TEnum ToProtocolEnum<TEnum>(object track2Value) where TEnum : struct, Enum
         {
-            string value = track2Value?.ToString();
+            string value = track2Value.ToString();
             if (value == null)
             {
-                return default(T);
+                return default(TEnum);
             }
 
-            try
-            {
-                return SafeJsonConvert.DeserializeObject<T>(JsonConvert.ToString(value));
-            }
-            catch (JsonException ex)
-            {
-                throw new SerializationException("Unable to deserialize the response.", ex);
-            }
+            return Track2Enums.ToTrack1<TEnum>(value) ?? throw new SerializationException("Unable to deserialize the response.",
+                new JsonSerializationException("Error converting value \"" + value + "\" to type '" + typeof(TEnum) + "'."));
         }
     }
 }

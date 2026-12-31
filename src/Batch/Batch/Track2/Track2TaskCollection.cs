@@ -112,17 +112,12 @@ namespace Microsoft.Azure.Commands.Batch.Track2
             catch (RequestFailedException e)
             {
                 BatchException error = Track2Errors.ToBatchException(e);
-                if (error == null)
-                {
-                    throw;
-                }
-
-                if (tasks.Count > 1 && error.RequestInformation?.BatchError?.Code == BatchErrorCodeStrings.RequestBodyTooLarge)
+                if (tasks.Count > 1 && error?.RequestInformation?.BatchError?.Code == BatchErrorCodeStrings.RequestBodyTooLarge)
                 {
                     return null;
                 }
 
-                throw error;
+                throw error ?? (Exception)e;
             }
         }
 

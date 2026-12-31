@@ -89,7 +89,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2
 
         internal static T1P.TaskExecutionResult? ToProtocol(T2.BatchTaskExecutionResult? result)
         {
-            return ToProtocolEnum<T1P.TaskExecutionResult?>(result);
+            return result == null ? (T1P.TaskExecutionResult?)null : ToProtocolEnum<T1P.TaskExecutionResult>(result);
         }
 
         internal static T1P.TaskContainerExecutionInformation ToProtocol(T2.BatchTaskContainerExecutionInfo info)

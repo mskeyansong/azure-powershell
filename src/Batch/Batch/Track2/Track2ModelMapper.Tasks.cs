@@ -89,7 +89,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2
 
         private static T1P.SubtaskState? ToProtocol(T2.BatchSubtaskState? state)
         {
-            return ToProtocolEnum<T1P.SubtaskState?>(state);
+            return state == null ? (T1P.SubtaskState?)null : ToProtocolEnum<T1P.SubtaskState>(state);
         }
 
         private static T1P.ComputeNodeInformation ToProtocol(T2.BatchNodeInfo node)

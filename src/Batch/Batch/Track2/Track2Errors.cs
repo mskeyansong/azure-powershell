@@ -122,10 +122,8 @@ namespace Microsoft.Azure.Commands.Batch.Track2
         private static Exception ToErrorWithoutAnswer(Exception exception)
         {
             Exception lastTry;
-            if (exception is SignInCanceledException || (exception is RequestFailedException && IsWithoutAnswer(exception))
-                || (exception is OperationCanceledException && exception.InnerException is OperationCanceledException))
+            if (exception is SignInCanceledException || (exception is RequestFailedException && IsWithoutAnswer(exception)))
             {
-                // A time-out comes alone too, if the tries before it got an answer, such as a 503.
                 lastTry = exception;
             }
             else if (exception.GetType() == typeof(AggregateException)
