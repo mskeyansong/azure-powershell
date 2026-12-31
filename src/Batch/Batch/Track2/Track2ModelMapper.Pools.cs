@@ -71,7 +71,6 @@ namespace Microsoft.Azure.Commands.Batch.Track2
                 StartTask = pool.StartTask?.omObject,
                 ApplicationPackageReferences = pool.ApplicationPackageReferences?.Select(app => app.omObject).ToList(),
                 VirtualMachineConfiguration = pool.VirtualMachineConfiguration?.omObject,
-                NetworkConfiguration = pool.NetworkConfiguration?.omObject,
                 MountConfiguration = pool.MountConfiguration?.Select(mount => mount.omObject).ToList(),
                 UserAccounts = pool.UserAccounts?.Select(user => user.omObject).ToList(),
             };

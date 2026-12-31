@@ -54,12 +54,12 @@ namespace Microsoft.Azure.Commands.Batch.Track2
             IEnumerable<PSUserAccount> users, IDictionary metadata)
         {
             return CanMapVM(vm) && CanMapNetwork(network)
-                && Track2Enums.HasName(scheduling?.ComputeNodeFillType) && Track2Enums.HasName(upgrade?.Mode)
+                && Track2Enums.HasName(scheduling?.ComputeNodeFillType)
                 && AllItems(apps, app => app.ApplicationId != null)
                 && AllItems(users, user => user.Name != null && user.Password != null
                     && Track2Enums.HasName(user.ElevationLevel) && Track2Enums.HasName(user.WindowsUserConfiguration?.LoginMode))
-                && (metadata == null || Entries(metadata).All(entry => entry.Value != null))
-                && (start == null || (start.CommandLine != null && CanMap(start.ContainerSettings, checkBindMounts: false)
+                && (metadata == null || Entries(metadata).All(entry => entry.Key != null))
+                && (start == null || (CanMap(start.ContainerSettings, checkBindMounts: false)
                     && CanMap(start.UserIdentity) && AllItems(start.ResourceFiles, CanMap)));
         }
 
@@ -67,7 +67,7 @@ namespace Microsoft.Azure.Commands.Batch.Track2
         {
             return vm == null || (vm.ImageReference != null && vm.ImageReference.VirtualMachineImageId != string.Empty && vm.NodeAgentSkuId != null
                 && (vm.ContainerConfiguration == null || vm.ContainerConfiguration.Type != null)
-                && AllItems(vm.ContainerConfiguration?.ContainerRegistries, registry => registry.IdentityReference?.ResourceId != string.Empty)
+                && AllItems(vm.ContainerConfiguration?.ContainerRegistries, registry => true)
                 && (vm.ServiceArtifactReference == null || vm.ServiceArtifactReference.Id != null)
                 && Track2Enums.HasName(vm.NodePlacementConfiguration?.Policy) && Track2Enums.HasName(vm.SecurityProfile?.SecurityType)
                 && Track2Enums.HasName(vm.OSDisk?.Caching) && Track2Enums.HasName(vm.OSDisk?.ManagedDisk?.StorageAccountType)

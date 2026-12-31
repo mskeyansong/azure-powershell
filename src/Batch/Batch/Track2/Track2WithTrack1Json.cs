@@ -168,7 +168,11 @@ namespace Microsoft.Azure.Commands.Batch.Track2
                 }
 
                 // Also for the next page of a list, because the SDK puts its own version into the service's link.
-                uri.Query = SentVersion.Replace(uri.Query, Track1.ApiVersion);
+                if (!uri.Query.Contains("skiptoken"))
+                {
+                    uri.Query = SentVersion.Replace(uri.Query, Track1.ApiVersion);
+                }
+
                 if (this.body != null)
                 {
                     message.Request.Content = this.body;
