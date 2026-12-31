@@ -1,7 +1,7 @@
 name: Check Batch changes with CredScan
 'on':
   push:
-    branches: ['ci/scan-round8']
+    branches: ['ci/scan-round9']
 permissions:
   contents: read
 
@@ -16,14 +16,10 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - { label: new6, head: 735d7e9239052de14c86c860af99f506ad7012cc, files: 73 }
           - { label: new5, head: 4fecd4a982493f338731ff9a95a5165db8899063, files: 60 }
-          - { label: new6, head: f983ee6cb0397d58330dc036ba4bc64d56e9bdc8, files: 73 }
-          - { label: new31, head: 156416b163d28ecf8748dd7c04f32e8929c9052f, files: 124 }
-          - { label: new7, head: f770b69b20870315fb30808254e04165489fa4bb, files: 137 }
-          - { label: new8, head: 9fd46ac004d15ae73e963078a0d53593ed3bbb63, files: 143 }
           - { label: new1, head: 95b4aa0dedbeb0c8bfd1ccf1fa91c0081ebaa354, files: 30 }
           - { label: new2, head: f73661c7ebf37da9a8560ce66c35c2c76f0e257f, files: 16 }
-          - { label: round0, head: deb339b7bd7c406239a1bc83caef2f0b59b0ea41, files: 45 }
           - { label: new3, head: 9aa86c5ae277f64b64c1b1f39d2bb2cfe24822a2, files: 64 }
           - { label: new4, head: b68e85d978d6562197cbeca7a7b775cffe8d2ea0, files: 65 }
           - { label: control, head: 42b7528bb907a60f235eedc6a2212884d8b20106, files: 16 }
