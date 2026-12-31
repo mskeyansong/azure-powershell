@@ -30,27 +30,27 @@ $shells = [ordered]@{
     '7.4.22' = @{
         Windows = '5f89f51860a1a3b07937945663afd7cbd44387361ff9985f5758939cb9bd6359'
         Linux   = '9de443bef974f219c98a33b0f4096aace7f30b42188f37a1b14c5da7e82c8a6a'
-        macOS   = 'afd9b5dc4aa1934f4a2bab906efc443f7e576e4ba501f3d355b121e3f6ec3c1a'
+        macOS   = '09a7af0ec9ecac489725e9c22343c6ca33ee35d02a448f6ee20f596fdd2e2446'
     }
     '7.5.13' = @{
         Windows = '120b8f0b04f3b3f6e8c351ddbe568bf596cdca15eeb2ecb7e724060051a36d65'
         Linux   = 'e9256bfc6ac98fcbec97270e8a986577a7346a587837cc80d30595eef3c2546b'
-        macOS   = '0d2f48707d18a388096bee8820967c2ef78156f4eb74700d8a77c50798b99e94'
+        macOS   = '57b18193fb4038b115d2b0bfe284c275e471027cde1ad202e777febf2c7da58f'
     }
     '7.6.7'  = @{
         Windows = 'd2f952ebdbf24386cb8923553aa58e41a846db35a6155ea04c58142a4b16dbb7'
         Linux   = '6896f9e3a6b0a354bf470835a96da76d2f801cd50dcf047ad7c4563bf93bf431'
-        macOS   = '50dde99bb066adacbb9a748182d09eb9beff25119dc3b12e85c84b6b6b1c5da9'
+        macOS   = 'c354ca845cb81f9239bc0c6fbfd14256056400e4b269bd7a6373d113ad94c1e3'
     }
     '7.6.11' = @{
         Windows = '6be9b24d7675e053209e4c7a388f01524d95c8eb083523b45ee40523d91a463a'
         Linux   = '8c0150127a24e1d2058b725d205fde9c64217934f9ff7bb1b5e14ccc68a2d798'
-        macOS   = '6af1cfb0751ba648e58a200c25dd90aed7407b4ea07c6b22cb7791fe6ddb5b69'
+        macOS   = '8d6eece785c833d39c28460c782dbf144b32036d408da5d9c763dca3b85d2a6c'
     }
     '7.7.1'  = @{
         Windows = '8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48'
         Linux   = 'a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb'
-        macOS   = '3f52dfa9246041c054f5014f43662e0823c25ad4a0e61401c878ad15b7863e27'
+        macOS   = 'd81d48109194f69b072c2bb518d6adabb5d9b5e7e29df81f1356ab426fb84d90'
     }
 }
 function Get-Shells($On) { $shells.Keys; if ($On -eq 'Windows') { '5.1' } }
@@ -161,7 +161,7 @@ function Get-PowerShell($Version) {
     $name = switch ($system) {
         'Windows' { "PowerShell-$Version-win-x64.zip" }
         'Linux' { "powershell-$Version-linux-x64.tar.gz" }
-        'macOS' { "powershell-$Version-osx-arm64.tar.gz" }
+        'macOS' { "powershell-$Version-osx-x64.tar.gz" }
     }
     $archive = Get-File "https://github.com/PowerShell/PowerShell/releases/download/v$Version/$name" $name $shells[$Version][$system]
     $folder = (New-Item -ItemType Directory (Join-Path $root shells $Version)).FullName
