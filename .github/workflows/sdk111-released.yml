@@ -1,0 +1,41 @@
+# Compares the released Azure.Compute.Batch 1.1.0 with our test package: every model and every method of the client. See compare/Program.cs.
+name: Released SDK 1.1.0 and our test package compared
+'on':
+  push:
+    branches: [ci/sdk111-released]
+permissions:
+  contents: read
+concurrency:
+  group: sdk111-released
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.repository == 'mskeyansong/azure-powershell' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - name: The released package
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./compare/package.ps1 -Version 1.1.0
+      - name: Run it with each version, and compare
+        shell: pwsh
+        timeout-minutes: 20
+        run: ./compare/compare.ps1 -Same -Versions '1.1.1-alpha.20261231.1/1.65.1', '1.1.0/1.65.1'
+      - name: Everything that they wrote, and the differences
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare
+          path: results
+          if-no-files-found: error
+          retention-days: 30
